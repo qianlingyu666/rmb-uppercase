@@ -129,3 +129,19 @@ test "大写转回金额" {
   assert_true(parse_uppercase("abc元整") is Err(_))
   assert_true(parse_uppercase("") is Err(_))
 }
+
+///|
+test "normalize 与 format_grouped" {
+  assert_eq(normalize("1"), Ok("1.00"))
+  assert_eq(normalize("1.5"), Ok("1.50"))
+  assert_eq(normalize("-0"), Ok("0.00"))
+  assert_eq(normalize("-12.3"), Ok("-12.30"))
+  assert_eq(normalize("0.01"), Ok("0.01"))
+  assert_true(normalize("1.234") is Err(_))
+  assert_eq(format_grouped("1234567.8"), Ok("1,234,567.80"))
+  assert_eq(format_grouped("1001"), Ok("1,001.00"))
+  assert_eq(format_grouped("12.34"), Ok("12.34"))
+  assert_eq(format_grouped("-123456789.01"), Ok("-123,456,789.01"))
+  assert_eq(format_grouped("0"), Ok("0.00"))
+  assert_true(format_grouped("1,000") is Err(_))
+}

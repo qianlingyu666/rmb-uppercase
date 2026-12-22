@@ -6,6 +6,10 @@ import {
 }
 
 // Values
+pub fn format_grouped(String) -> Result[String, String]
+
+pub fn normalize(String) -> Result[String, String]
+
 pub fn parse_uppercase(String) -> Result[String, String]
 
 pub fn to_uppercase(String) -> Result[String, String]

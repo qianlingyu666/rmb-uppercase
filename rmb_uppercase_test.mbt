@@ -250,3 +250,39 @@ test "反向解析严格校验" {
     is Ok(_),
   )
 }
+
+///|
+test "往返性质测试（确定性伪随机 500 组）" {
+  // 用固定种子的线性同余生成金额，验证
+  // 金额 -> 大写 -> 解析回来 == 规范化金额，且大写写法唯一确定。
+  let mut seed : Int64 = 20261222L
+  for _ in 0..<500 {
+    seed = (seed * 6364136223846793005L + 1442695040888963407L) %
+      100000000000000L
+    let cents = if seed < 0L { -seed } else { seed }
+    let yuan = cents / 100L
+    let frac = cents % 100L
+    let amount = if frac < 10L { "\{yuan}.0\{frac}" } else { "\{yuan}.\{frac}" }
+    let upper = to_uppercase(amount).unwrap()
+    let back = parse_uppercase(upper).unwrap()
+    let expected = normalize(amount).unwrap()
+    let expected_trimmed = if frac == 0L { "\{yuan}" } else { expected }
+    assert_eq(back, expected_trimmed)
+    // 同一金额重复转换结果一致
+    assert_eq(to_uppercase(amount).unwrap(), upper)
+  }
+}
+
+///|
+test "进位与上限两侧边界" {
+  assert_eq(to_uppercase("9999.99"), Ok("玖仟玖佰玖拾玖元玖角玖分"))
+  assert_eq(to_uppercase("10000"), Ok("壹万元整"))
+  assert_eq(
+    to_uppercase("99999999"),
+    Ok("玖仟玖佰玖拾玖万玖仟玖佰玖拾玖元整"),
+  )
+  assert_eq(to_uppercase("100000000"), Ok("壹亿元整"))
+  assert_true(to_uppercase("999999999999.99") is Ok(_))
+  assert_true(to_uppercase("1000000000000") is Err(_))
+  assert_true(parse_uppercase("壹兆元整") is Err(_))
+}

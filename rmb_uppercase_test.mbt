@@ -105,3 +105,27 @@ test "omit_zheng 选项" {
   assert_eq(to_uppercase_with_options("1.05", options), Ok("壹元零伍分"))
   assert_eq(to_uppercase_with_options("1", Options::default()), Ok("壹元整"))
 }
+
+///|
+test "大写转回金额" {
+  assert_eq(
+    parse_uppercase("壹仟贰佰叁拾肆元伍角陆分"),
+    Ok("1234.56"),
+  )
+  assert_eq(parse_uppercase("壹元整"), Ok("1"))
+  assert_eq(parse_uppercase("壹元伍角整"), Ok("1.50"))
+  assert_eq(parse_uppercase("壹元零伍分"), Ok("1.05"))
+  assert_eq(parse_uppercase("壹亿零壹元整"), Ok("100000001"))
+  assert_eq(parse_uppercase("壹万零壹元整"), Ok("10001"))
+  assert_eq(parse_uppercase("零元零壹分"), Ok("0.01"))
+  assert_eq(parse_uppercase("负壹拾贰元叁角肆分"), Ok("-12.34"))
+  assert_eq(
+    parse_uppercase(
+      "玖仟玖佰玖拾玖亿玖仟玖佰玖拾玖万玖仟玖佰玖拾玖元玖角玖分",
+    ),
+    Ok("999999999999.99"),
+  )
+  assert_true(parse_uppercase("壹佰") is Err(_))
+  assert_true(parse_uppercase("abc元整") is Err(_))
+  assert_true(parse_uppercase("") is Err(_))
+}

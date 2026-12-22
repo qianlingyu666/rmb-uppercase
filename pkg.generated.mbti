@@ -6,6 +6,8 @@ import {
 }
 
 // Values
+pub fn parse_uppercase(String) -> Result[String, String]
+
 pub fn to_uppercase(String) -> Result[String, String]
 
 pub fn to_uppercase_with_options(String, Options) -> Result[String, String]

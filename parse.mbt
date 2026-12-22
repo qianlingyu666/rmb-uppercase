@@ -42,27 +42,61 @@ fn section_unit_value(c : Char) -> Int64 {
 
 ///|
 /// 解析「元」之前的整数部分大写。
+/// 严格校验：节单位（亿、万）只能按从大到小各出现一次，
+/// 节内小单位（仟、佰、拾）必须从大到小且前面有非零数字，
+/// 连续零、裸单位、超上限（12 位）都报错。
 fn parse_integer_part(chars : Array[Char]) -> Result[Int64, String] {
   if chars.length() == 0 {
     return Err("大写金额缺少整数部分")
   }
+  if chars.length() == 1 && chars[0] == '零' {
+    return Ok(0L)
+  }
   let mut total : Int64 = 0L
   let mut section : Int64 = 0L
   let mut pending : Int64 = -1L
+  let mut last_section_unit : Int64 = 10000000000L
+  let mut last_small_unit : Int64 = 10000L
+  let mut prev_was_zero = false
+  let mut seen_content = false
   for c in chars {
     let d = uppercase_digit(c)
     if d >= 0L {
-      if pending > 0L {
-        return Err("大写金额数字顺序不合法")
+      if d == 0L {
+        if !seen_content || prev_was_zero || pending >= 0L {
+          return Err("大写金额零的写法不合法")
+        }
+        pending = 0L
+        prev_was_zero = true
+      } else {
+        if pending > 0L {
+          return Err("大写金额数字顺序不合法")
+        }
+        pending = d
+        prev_was_zero = false
+        seen_content = true
       }
-      pending = d
     } else if small_unit_value(c) > 0L {
       let unit = small_unit_value(c)
-      let digit = if pending < 0L { 1L } else { pending }
-      section = section + digit * unit
+      if pending <= 0L {
+        return Err("大写金额小单位前缺少非零数字")
+      }
+      if unit >= last_small_unit {
+        return Err("大写金额小单位顺序不合法")
+      }
+      section = section + pending * unit
       pending = -1L
+      last_small_unit = unit
+      prev_was_zero = false
+      seen_content = true
     } else if section_unit_value(c) > 0L {
       let unit = section_unit_value(c)
+      if unit >= last_section_unit {
+        return Err("大写金额节单位重复或顺序不合法")
+      }
+      if prev_was_zero {
+        return Err("大写金额零的写法不合法")
+      }
       if pending > 0L {
         section = section + pending
         pending = -1L
@@ -72,14 +106,25 @@ fn parse_integer_part(chars : Array[Char]) -> Result[Int64, String] {
       }
       total = total + section * unit
       section = 0L
+      last_section_unit = unit
+      last_small_unit = 10000L
+      prev_was_zero = false
+      seen_content = true
     } else {
       return Err("大写金额包含无法识别的字符")
     }
   }
+  if prev_was_zero {
+    return Err("大写金额零的写法不合法")
+  }
   if pending > 0L {
     section = section + pending
   }
-  Ok(total + section)
+  let value = total + section
+  if value > 999999999999L {
+    return Err("大写金额过大，整数部分最多 12 位（千亿位）")
+  }
+  Ok(value)
 }
 
 ///|

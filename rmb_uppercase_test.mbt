@@ -220,3 +220,33 @@ test "批量转换与批量校验" {
   assert_eq(all_valid, 2)
   assert_true(no_error is None)
 }
+
+///|
+test "反向解析严格校验" {
+  // 合法写法仍可解析
+  assert_eq(parse_uppercase("壹仟零壹拾元整"), Ok("1010"))
+  assert_eq(parse_uppercase("壹亿零壹佰万元整"), Ok("101000000"))
+  assert_eq(parse_uppercase("零元整"), Ok("0"))
+  // 重复或逆序的节单位
+  assert_true(parse_uppercase("壹亿亿壹元整") is Err(_))
+  assert_true(parse_uppercase("壹万万壹元整") is Err(_))
+  assert_true(parse_uppercase("壹万元亿壹元整") is Err(_))
+  assert_true(parse_uppercase("壹万亿元整") is Err(_))
+  // 小单位重复、逆序或裸单位
+  assert_true(parse_uppercase("壹拾拾元整") is Err(_))
+  assert_true(parse_uppercase("壹拾佰元整") is Err(_))
+  assert_true(parse_uppercase("拾元整") is Err(_))
+  assert_true(parse_uppercase("壹佰拾元整") is Err(_))
+  // 零的非法写法
+  assert_true(parse_uppercase("壹零零壹元整") is Err(_))
+  assert_true(parse_uppercase("壹零元整") is Err(_))
+  assert_true(parse_uppercase("零壹元整") is Err(_))
+  // 超过 12 位上限
+  assert_true(parse_uppercase("壹万亿元整") is Err(_))
+  assert_true(
+    parse_uppercase(
+      "玖仟玖佰玖拾玖亿玖仟玖佰玖拾玖万玖仟玖佰玖拾玖元整",
+    )
+    is Ok(_),
+  )
+}

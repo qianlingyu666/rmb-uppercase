@@ -18,7 +18,11 @@ pub fn parse_uppercase(String) -> Result[String, String]
 
 pub fn to_uppercase(String) -> Result[String, String]
 
+pub fn to_uppercase_batch(Array[String]) -> Array[Result[String, String]]
+
 pub fn to_uppercase_with_options(String, Options) -> Result[String, String]
+
+pub fn validate_batch(Array[String]) -> (Int32, (String, String)?)
 
 // Errors
 

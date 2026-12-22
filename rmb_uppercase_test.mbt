@@ -205,3 +205,18 @@ test "往返一致性：大写 -> 金额 -> 大写" {
     }
   }
 }
+
+///|
+test "批量转换与批量校验" {
+  let results = to_uppercase_batch(["1.05", "abc", "1001"])
+  assert_eq(results.length(), 3)
+  assert_eq(results[0], Ok("壹元零伍分"))
+  assert_true(results[1] is Err(_))
+  assert_eq(results[2], Ok("壹仟零壹元整"))
+  let (valid_count, first_error) = validate_batch(["1", "01", "2.5"])
+  assert_eq(valid_count, 2)
+  assert_true(first_error is Some(_))
+  let (all_valid, no_error) = validate_batch(["1", "2.5"])
+  assert_eq(all_valid, 2)
+  assert_true(no_error is None)
+}

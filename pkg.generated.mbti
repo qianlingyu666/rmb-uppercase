@@ -1,12 +1,24 @@
 // Generated using `moon info`, DON'T EDIT IT
 package "qianlingyu666/rmb_uppercase"
 
+import {
+  "moonbitlang/core/debug",
+}
+
 // Values
 pub fn to_uppercase(String) -> Result[String, String]
+
+pub fn to_uppercase_with_options(String, Options) -> Result[String, String]
 
 // Errors
 
 // Types and methods
+#derive(Eq, @debug.Debug)
+pub struct Options {
+  omit_zheng : Bool
+}
+pub fn Options::default() -> Self
+pub fn Options::new(omit_zheng? : Bool) -> Self
 
 // Type aliases
 

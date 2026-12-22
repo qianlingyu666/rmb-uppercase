@@ -147,7 +147,37 @@ fn integer_to_uppercase(digits : Array[Int32]) -> String {
 /// 把人民币金额字符串转成中文大写。
 ///
 /// 成功返回 Ok(大写金额)，输入不合法返回 Err(中文错误说明)。
+
+///|
+/// 转换选项。默认与 `to_uppercase` 相同。
+#derive(Debug, Eq)
+pub struct Options {
+  /// 角、分都为零（或只有角）时是否以「整」结尾。
+  /// 有些内部系统不写「整」，可设为 false。
+  omit_zheng : Bool
+}
+
+///|
+pub fn Options::default() -> Options {
+  { omit_zheng: false, }
+}
+
+///|
+pub fn Options::new(omit_zheng~ : Bool = false) -> Options {
+  { omit_zheng, }
+}
+
+///|
 pub fn to_uppercase(amount : String) -> Result[String, String] {
+  to_uppercase_with_options(amount, Options::default())
+}
+
+///|
+/// 带选项的转换，规则与 `to_uppercase` 相同，仅「整」的写法可调。
+pub fn to_uppercase_with_options(
+  amount : String,
+  options : Options,
+) -> Result[String, String] {
   let chars = amount.to_array()
   if chars.length() == 0 {
     return Err("金额不能为空")
@@ -211,10 +241,15 @@ pub fn to_uppercase(amount : String) -> Result[String, String] {
   buf.write_string(integer_to_uppercase(integer_digits))
   buf.write_string("元")
   if jiao == 0 && fen == 0 {
-    buf.write_string("整")
+    if !options.omit_zheng {
+      buf.write_string("整")
+    }
   } else if fen == 0 {
     buf.write_string(digit_name(jiao))
-    buf.write_string("角整")
+    buf.write_string("角")
+    if !options.omit_zheng {
+      buf.write_string("整")
+    }
   } else if jiao == 0 {
     buf.write_string("零")
     buf.write_string(digit_name(fen))

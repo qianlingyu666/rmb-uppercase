@@ -96,3 +96,12 @@ test "ChatGPT 审查建议的边界用例" {
   expect_err("1.a")
   expect_err("12abc")
 }
+
+///|
+test "omit_zheng 选项" {
+  let options = Options::new(omit_zheng=true)
+  assert_eq(to_uppercase_with_options("1", options), Ok("壹元"))
+  assert_eq(to_uppercase_with_options("1.5", options), Ok("壹元伍角"))
+  assert_eq(to_uppercase_with_options("1.05", options), Ok("壹元零伍分"))
+  assert_eq(to_uppercase_with_options("1", Options::default()), Ok("壹元整"))
+}

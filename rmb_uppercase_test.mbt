@@ -145,3 +145,18 @@ test "normalize 与 format_grouped" {
   assert_eq(format_grouped("0"), Ok("0.00"))
   assert_true(format_grouped("1,000") is Err(_))
 }
+
+///|
+test "is_valid 校验" {
+  assert_true(is_valid("1234.56"))
+  assert_true(is_valid("0"))
+  assert_true(is_valid("-0.01"))
+  assert_true(!is_valid(""))
+  assert_true(!is_valid("01"))
+  assert_true(!is_valid("1.234"))
+  assert_true(!is_valid("1,000"))
+  assert_true(is_valid_uppercase("壹仟零壹元整"))
+  assert_true(is_valid_uppercase("壹元伍角整"))
+  assert_true(!is_valid_uppercase("壹佰"))
+  assert_true(!is_valid_uppercase("1234.56"))
+}

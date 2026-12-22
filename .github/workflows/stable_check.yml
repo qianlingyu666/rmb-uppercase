@@ -44,3 +44,8 @@ jobs:
       - name: moon test --release
         run: |
           moon test --target all --release
+
+      - name: run example (CLI batch conversion)
+        run: |
+          moon run cmd/main -- 1.05 1001 1234.56
+          moon run cmd/main -- --help

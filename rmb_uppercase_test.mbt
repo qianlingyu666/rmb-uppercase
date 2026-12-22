@@ -160,3 +160,48 @@ test "is_valid 校验" {
   assert_true(!is_valid_uppercase("壹佰"))
   assert_true(!is_valid_uppercase("1234.56"))
 }
+
+///|
+test "往返一致性：金额 -> 大写 -> 金额" {
+  // parse_uppercase 的规范形式：整数不带小数，有角分时固定两位
+  let cases : Array[(String, String)] = [
+    ("0", "0"),
+    ("0.01", "0.01"),
+    ("0.10", "0.10"),
+    ("1", "1"),
+    ("1.50", "1.50"),
+    ("10", "10"),
+    ("1001", "1001"),
+    ("1234.56", "1234.56"),
+    ("10001", "10001"),
+    ("100000001", "100000001"),
+    ("100010001.99", "100010001.99"),
+    ("999999999999.99", "999999999999.99"),
+    ("-12.34", "-12.34"),
+    ("-0.01", "-0.01"),
+    ("100000000000", "100000000000"),
+    ("101000000.05", "101000000.05"),
+  ]
+  for case in cases {
+    let (amount, expected) = case
+    match to_uppercase(amount) {
+      Ok(upper) => assert_eq(parse_uppercase(upper), Ok(expected))
+      Err(message) => fail("to_uppercase(\{amount}) 报错：\{message}")
+    }
+  }
+}
+
+///|
+test "往返一致性：大写 -> 金额 -> 大写" {
+  let uppers = [
+    "零元整", "壹元整", "壹拾元整", "壹仟零壹元整", "壹万零壹元整",
+    "壹亿零壹元整", "壹仟贰佰叁拾肆元伍角陆分", "壹元零伍分",
+    "负壹拾贰元叁角肆分",
+  ]
+  for upper in uppers {
+    match parse_uppercase(upper) {
+      Ok(amount) => assert_eq(to_uppercase(amount), Ok(upper))
+      Err(message) => fail("parse_uppercase(\{upper}) 报错：\{message}")
+    }
+  }
+}

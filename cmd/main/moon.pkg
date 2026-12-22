@@ -1,0 +1,5 @@
+import {
+  "qianlingyu666/rmb_uppercase" @rmb,
+}
+
+pkgtype(kind: "executable")

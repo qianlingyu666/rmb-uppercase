@@ -1,0 +1,98 @@
+///|
+fn expect_ok(amount : String, expected : String) -> Unit raise {
+  match @rmb_uppercase.to_uppercase(amount) {
+    Ok(actual) => assert_eq(actual, expected)
+    Err(message) =>
+      fail("to_uppercase(\{amount}) 应成功，却报错：\{message}")
+  }
+}
+
+///|
+fn expect_err(amount : String) -> Unit raise {
+  match @rmb_uppercase.to_uppercase(amount) {
+    Ok(actual) =>
+      fail("to_uppercase(\{amount}) 应报错，却得到：\{actual}")
+    Err(_) => ()
+  }
+}
+
+///|
+test "基本金额" {
+  expect_ok("0", "零元整")
+  expect_ok("0.00", "零元整")
+  expect_ok("1", "壹元整")
+  expect_ok("10", "壹拾元整")
+  expect_ok("11", "壹拾壹元整")
+  expect_ok("1234.56", "壹仟贰佰叁拾肆元伍角陆分")
+  expect_ok("1680.32", "壹仟陆佰捌拾元叁角贰分")
+}
+
+///|
+test "零的处理" {
+  expect_ok("1001", "壹仟零壹元整")
+  expect_ok("1010", "壹仟零壹拾元整")
+  expect_ok("1100", "壹仟壹佰元整")
+  expect_ok("10001", "壹万零壹元整")
+  expect_ok("10010", "壹万零壹拾元整")
+  expect_ok("100000001", "壹亿零壹元整")
+  expect_ok("100000000", "壹亿元整")
+  expect_ok("100010001", "壹亿零壹万零壹元整")
+  expect_ok("101000000", "壹亿零壹佰万元整")
+}
+
+///|
+test "角分与整" {
+  expect_ok("1.5", "壹元伍角整")
+  expect_ok("1.50", "壹元伍角整")
+  expect_ok("1.05", "壹元零伍分")
+  expect_ok("0.05", "零元零伍分")
+  expect_ok("0.5", "零元伍角整")
+  expect_ok("2.03", "贰元零叁分")
+}
+
+///|
+test "大金额与负数" {
+  expect_ok(
+    "999999999999.99", "玖仟玖佰玖拾玖亿玖仟玖佰玖拾玖万玖仟玖佰玖拾玖元玖角玖分",
+  )
+  expect_ok("-12.34", "负壹拾贰元叁角肆分")
+  expect_ok("-0.00", "零元整")
+}
+
+///|
+test "非法输入报错" {
+  expect_err("")
+  expect_err("-")
+  expect_err("abc")
+  expect_err("1,000")
+  expect_err("1e3")
+  expect_err(" 1")
+  expect_err("1 ")
+  expect_err("+1")
+  expect_err("01")
+  expect_err("1.")
+  expect_err(".5")
+  expect_err("1.234")
+  expect_err("1234567890123")
+  expect_err("1.2.3")
+}
+
+///|
+test "ChatGPT 审查建议的边界用例" {
+  expect_ok("1000000001", "壹拾亿零壹元整")
+  expect_ok("1000001000", "壹拾亿零壹仟元整")
+  expect_ok("1000010000", "壹拾亿零壹万元整")
+  expect_ok("1001000001", "壹拾亿零壹佰万零壹元整")
+  expect_ok("100000000001", "壹仟亿零壹元整")
+  expect_ok("100000000000", "壹仟亿元整")
+  expect_ok("0.01", "零元零壹分")
+  expect_ok("0.10", "零元壹角整")
+  expect_ok("0.99", "零元玖角玖分")
+  expect_ok("-0.01", "负零元零壹分")
+  expect_ok(
+    "-999999999999.99", "负玖仟玖佰玖拾玖亿玖仟玖佰玖拾玖万玖仟玖佰玖拾玖元玖角玖分",
+  )
+  expect_err("--1")
+  expect_err("1.a")
+  expect_err("12abc")
+}

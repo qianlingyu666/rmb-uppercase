@@ -1,5 +1,6 @@
 import {
   "qianlingyu666/rmb_uppercase" @rmb,
+  "moonbitlang/core/env",
 }
 
 pkgtype(kind: "executable")

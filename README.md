@@ -1,104 +1,164 @@
 # rmb-uppercase
 
-人民币金额中文大写转换库（MoonBit）。输入十进制字符串，输出票据风格的中文大写金额；也支持把大写金额转回十进制字符串，用于大小写核对。
+**票据金额与出票日期批量合规审计工具**（MoonBit）。
 
-用字符串解析而不是浮点数，避免 `0.1` 这类二进制浮点误差；小数超过 2 位直接报错，不做隐式四舍五入。
+它解决的不是「把数字转成大写」——那是底层基础能力，本项目不以此为创新点。它解决的是财务票据复核中的审计问题：一批票据的大小写金额是否一致、大写写法是否符合填写规范、出票日期大写是否合规，并逐行给出可追踪的诊断（行号、字段、稳定错误代码、严重程度、建议规范写法、法规依据）与汇总统计。
 
-## 使用场景
+规则依据：《支付结算办法》（银发〔1997〕393号）第十三条「中文大写金额与阿拉伯数字必须一致」及附一《正确填写票据和结算凭证的基本规定》。
 
-- 发票、收据、合同、支票等票据的大写金额填写
-- 财务系统中小写金额与大写金额的一致性核对（`parse_uppercase` 反向解析）
-- 报表中金额的千分位展示（`format_grouped`）与规范化存储（`normalize`）
-- 表单输入的金额合法性校验（`is_valid`）
+范围说明：本工具聚焦票据**金额与出票日期的文本规范性**校验，不涉及票据真实性、签章有效性、银行受理结果与 OCR 识别。诊断只给出推荐规范写法，绝不修改原始票据数据（金额与出票日期依法不得更改）。
 
-## 快速开始
+## 完整演示
 
-```moonbit
-match @rmb_uppercase.to_uppercase("1234.56") {
-  Ok(upper) => println(upper) // 壹仟贰佰叁拾肆元伍角陆分
-  Err(message) => println(message)
-}
+输入一批票据 CSV（`examples/tickets.csv`，含通过行、大小写不一致行、格式不合规行、合法变体行、日期不存在行、非法金额行）：
+
+```csv
+amount,uppercase,date
+1001,人民币壹仟零壹元整,零壹月壹拾伍日
+1234.56,人民币壹仟贰佰叁拾肆元伍角陆分,零壹拾月零贰拾日
+100.50,人民币壹佰零伍元整,叁月零伍日
+1.05,人民币壹元伍分,壹月壹拾伍日
+100,人民币壹佰圆整,壹拾贰月叁拾壹日
+10000,人民币壹万元整,零贰月零叁拾日
+abc,人民币壹佰元整,肆月零叁拾日
 ```
 
-命令行批量转换：
+
+运行批量审计（兼容模式）：
 
 ```bash
-moon run cmd/main -- 1.05 1001 1234.56
-# 1.05 -> 壹元零伍分
-# 1,001.00 -> 壹仟零壹元整
-# 1,234.56 -> 壹仟贰佰叁拾肆元伍角陆分
-
-moon run cmd/main -- --help
+moon run cmd/main -- --audit "$(cat examples/tickets.csv)" --compat
 ```
 
-运行测试：
+输出：
 
-```bash
-moon test
+```text
+票据金额与出票日期批量审计报告（规则集 PBOC_PAYMENT_1997，工具版本 0.2.0）
+第 2 行：通过
+第 3 行：通过
+第 4 行 [error] AMOUNT_MISMATCH（uppercase_amount）：大小写金额不一致：小写 100.50，大写解析为 105.00；建议规范写法：人民币壹佰元伍角整；依据：《支付结算办法》第十三条：中文大写金额与阿拉伯数字必须一致
+第 5 行 [warning] AMOUNT_FORMAT_NONCOMPLIANT（uppercase_amount）：金额数值正确，但大写写法不符合规范形式；建议规范写法：人民币壹元零伍分；依据：附一第二条、第四条：整与零的写法须符合规定
+第 5 行 [warning] DATE_FORMAT_NONCOMPLIANT（date_uppercase）：出票日期大写未按防变造规则规范填写；建议规范写法：零壹月壹拾伍日；依据：附一第四条第（六）项：……
+第 6 行 [info] LEGAL_VARIANT_ACCEPTED（uppercase_amount）：接受圆/正/繁体等法规允许受理的变体字形；……
+第 7 行 [error] INVALID_DATE（date_uppercase）：出票日期不存在：2月30日；依据：日期须为真实存在的日历日期
+第 8 行 [error] INVALID_AMOUNT（amount）：小写金额不合法：整数部分缺少数字；……
+汇总：共 7 行，通过 3 行，警告 1 行，错误 3 行
 ```
 
-## 示例
+退出码：有 error 行时为 1，全部通过（warning 不算失败）为 0，参数错误为 2，可直接接入脚本与流水线。`--json` 输出机器可读报告（含 `tool`、`version`、`rule_profile`、汇总与逐行诊断，字段顺序固定、确定性输出，同样的输入产生逐字节一致的报告）。
 
-| 输入 | 大写输出 |
-| --- | --- |
-| `0` | 零元整 |
-| `1.5` | 壹元伍角整 |
-| `1.05` | 壹元零伍分 |
-| `1001` | 壹仟零壹元整 |
-| `10001` | 壹万零壹元整 |
-| `100000001` | 壹亿零壹元整 |
-| `1234.56` | 壹仟贰佰叁拾肆元伍角陆分 |
-| `-12.34` | 负壹拾贰元叁角肆分 |
-| `999999999999.99` | 玖仟玖佰玖拾玖亿玖仟玖佰玖拾玖万玖仟玖佰玖拾玖元玖角玖分 |
+CSV 格式：首行表头 `amount,uppercase[,date]`（也接受中文表头 `金额,大写金额,出票日期`）；字段不含逗号（小写金额不写千分位）；空行跳过但行号按原始行号计；坏行只产生本行诊断，不拖垮整批（失败隔离）。
 
-## 转换约定
+## 三层判断
 
-大写金额存在可选写法，本库固定只输出一种：
+审计把三个问题分开回答，而不是只给一个 true/false：
 
-- 角、分都为零时以「整」结尾：`1` -> `壹元整`
-- 只有角没有分时写「X角整」：`1.5` -> `壹元伍角整`
-- 角为零、分不为零时写「零X分」：`1.05` -> `壹元零伍分`
-- 有分时不写「整」
-- 连续的零只读一个「零」；万、亿节整节为零时不读节单位，节间需要时补一个「零」：`100000001` -> `壹亿零壹元整`
-- 10 读「壹拾」，不省略「壹」
-- 负数以「负」开头，负零按零处理
-- 整数部分最多 12 位（到千亿位），小数最多 2 位
-- 拒绝千分位逗号、科学计数法、空格、加号和多余的前导零，非法输入返回 `Err(中文说明)`
+| 层 | 问题 | 不通过时 |
+| --- | --- | --- |
+| 可解析 | 大写文本能否解析成金额 | `INVALID_AMOUNT`（error） |
+| 数值一致 | 解析结果与小写金额是否精确相等（按分比较，不用浮点） | `AMOUNT_MISMATCH`（error） |
+| 填写合规 | 写法是否符合附一规范形式 | `AMOUNT_FORMAT_NONCOMPLIANT` 等（兼容模式 warning，严格模式 error） |
+
+例如 `1.05` 写成「人民币壹元伍分」：数值正确，但角位为零、分位非零时元后必须写「零」（附一第四条第（四）项），所以是 warning 而不是 error——财务复核时这两类问题的处理方式完全不同。
+
+两种模式：
+
+- **严格模式**（默认）：按附一规范形式逐字核对，写法偏差即 error。
+- **兼容模式**（`--compat`）：接受附一允许受理的合法变体——圆/正、繁体字（萬、億、陸、貳）、角后省略「整」、节间零的合法省略——并以 info 记录；其余偏差数值正确时只给 warning。非法简化字（一、二、十、毛、另等，附一第一条明文禁止）在两种模式下都是 error。
+
+出票日期按附一第四条第（六）项的防变造规则生成与校验：月为壹、贰、壹拾及日为壹至玖、壹拾、贰拾、叁拾前加「零」，日为拾壹至拾玖前加「壹」（如 10月20日 → 零壹拾月零贰拾日）。同时校验真实日历有效性：2月30日、4月31日直接拒绝；未提供年份时 2月29日接受（按可能存在的日期放行），提供年份时按闰年校验。
+
+## 与现有方案的差异
+
+MoonBit 生态已有中文数字处理工具，例如 mooncakes 上发布的 `dongxuan2012/cnnum`，具备中文数字互转、人民币金额解析与可配置转换、结构化错误等能力。本项目不将金额双向转换、交叉核对、兼容模式或结构化错误本身作为创新点，也不重复声称首创。差异在问题层次：
+
+| 比较维度 | 基础转换库（如 cnnum） | 本项目 |
+| --- | --- | --- |
+| 核心定位 | 中文数字/金额文本转换 | 票据金额与出票日期合规审计 |
+| 金额一致性 | 提供互转能力，核对需使用者自行组装 | 跨字段一致性审计为核心功能，区分可解析/数值一致/填写合规三层 |
+| 票据填写规则 | 通用转换配置 | 按银发〔1997〕393号附一建立规则矩阵：人民币字样、整/正、圆/元、零的省略边界、禁用简化字 |
+| 出票日期 | 通用数字转换 | 票据专用防变造前缀规则 + 日历有效性校验 |
+| 批量处理 | 单条转换 API | CSV 批量审计：逐行诊断、失败隔离、行号留痕、汇总统计、退出码 |
+| 报告 | 转换结果/错误 | 文本与 JSON 审计报告，含稳定错误代码、严重程度、建议写法、法规依据与规则集版本，可复现 |
+
+底层转换能力（字符串解析、不用浮点、严格校验）作为审计的基础保留在本仓库中，原创工作集中在票据规则引擎、跨字段一致性检查、日期专用规则与批量诊断报告。
 
 ## API
+
+```moonbit
+// 审计一对大小写金额，返回结构化诊断数组（空 = 完全合规）
+pub fn audit_amount(amount : String, uppercase : String, mode? : AuditMode) -> Array[Diagnostic]
+
+// 审计一张票据（金额 + 可选出票日期大写）
+pub fn audit_ticket(amount : String, uppercase : String, date_uppercase? : String, mode? : AuditMode) -> Array[Diagnostic]
+
+// 大小写金额是否一致（兼容模式无 error）
+pub fn amounts_consistent(amount : String, uppercase : String) -> Bool
+
+// 出票日期大写生成与解析（无年份时 2月29日接受、2月30日拒绝）
+pub fn date_to_uppercase(month : Int32, day : Int32) -> Result[String, String]
+pub fn date_to_uppercase_in_year(year : Int32, month : Int32, day : Int32) -> Result[String, String]
+pub fn parse_date_uppercase(text : String) -> Result[(Int32, Int32), String]
+pub fn audit_date(text : String, mode? : AuditMode) -> Array[Diagnostic]
+
+// CSV 批量审计与报告
+pub fn audit_csv(content : String, mode? : AuditMode) -> AuditReport
+pub fn report_to_text(report : AuditReport) -> String
+pub fn report_to_json(report : AuditReport) -> String
+```
+
+诊断类型 `Diagnostic` 字段：`code`（稳定错误代码，如 `AMOUNT_MISMATCH`、`INVALID_AMOUNT`、`MISSING_RMB_PREFIX`、`AMOUNT_FORMAT_NONCOMPLIANT`、`INVALID_DATE`、`DATE_FORMAT_NONCOMPLIANT`、`LEGAL_VARIANT_ACCEPTED`、`CSV_FORMAT`、`CSV_ROW_FORMAT`、`EMPTY_FIELD`）、`severity`（`Error`/`Warning`/`Info`）、`field`、`original`、`message`、`suggestion`、`rule`。模式 `AuditMode` 为 `Strict`（默认）或 `Compat`。
+
+### 底层转换 API（基础能力）
 
 ```moonbit
 /// 金额字符串 -> 中文大写
 pub fn to_uppercase(amount : String) -> Result[String, String]
 
 /// 带选项转换；Options::new(omit_zheng=true) 可省略结尾的「整」
-pub fn to_uppercase_with_options(
-  amount : String,
-  options : Options,
-) -> Result[String, String]
+pub fn to_uppercase_with_options(amount : String, options : Options) -> Result[String, String]
 
-/// 中文大写 -> 十进制字符串（整数不带小数，有角分时固定两位）
+/// 中文大写 -> 十进制字符串
 pub fn parse_uppercase(upper : String) -> Result[String, String]
 
-/// 规范化为固定两位小数："1.5" -> "1.50"
+/// 规范化为固定两位小数 / 千分位格式化
 pub fn normalize(amount : String) -> Result[String, String]
-
-/// 千分位格式化："1234567.8" -> "1,234,567.80"
 pub fn format_grouped(amount : String) -> Result[String, String]
 
 /// 合法性校验（不抛错，返回 Bool）
 pub fn is_valid(amount : String) -> Bool
 pub fn is_valid_uppercase(upper : String) -> Bool
+
+/// 批量转换：逐项返回结果，单项失败不影响其他项
+pub fn to_uppercase_batch(amounts : Array[String]) -> Array[Result[String, String]]
+
+/// 批量校验汇总：返回（合法个数，第一个非法金额及其错误说明）
+pub fn validate_batch(amounts : Array[String]) -> (Int32, (String, String)?)
 ```
+
+命令行其他用法：
+
+```bash
+moon run cmd/main -- 1.05 1001 1234.56        # 金额转大写
+moon run cmd/main -- --csv 1.05,1001          # CSV 批量转换
+moon run cmd/main -- --date 10 20             # 出票日期大写
+moon run cmd/main -- --help                   # 用法（任意位置可用）
+moon test                                     # 28 组测试
+```
+
+## 转换约定（底层）
+
+大写金额存在可选写法，底层转换固定只输出一种规范形式：角分都零以「整」结尾、只有角写「X角整」、角零分非零写「零X分」、有分不写「整」；连续零只读一个，万/亿空节跳过并按需补零；10 读「壹拾」；负数加「负」，负零按零处理；整数最多 12 位（千亿位），小数最多 2 位不做隐式四舍五入；拒绝千分位逗号、科学计数法、空格、加号与多余前导零。完整规则矩阵见 [RULES.md](RULES.md)。
 
 ## 项目结构
 
-- `rmb_uppercase.mbt`：大写转换核心逻辑（四位分节、零与「整」规则）
-- `parse.mbt`：大写金额反向解析
-- `format.mbt`：规范化与千分位格式化
-- `validate.mbt`：合法性校验
+- `compliance.mbt`：金额合规审计层（三层判断、双模式、结构化诊断）
+- `date.mbt`：出票日期大写生成与校验（防变造规则、闰年）
+- `audit.mbt`：CSV 批量审计、失败隔离、文本/JSON 报告
+- `rmb_uppercase.mbt` / `parse.mbt` / `format.mbt` / `validate.mbt` / `batch.mbt`：底层转换与校验
 - `cmd/main/main.mbt`：命令行工具
-- `rmb_uppercase_test.mbt`：测试（边界、非法输入、往返一致性）
+- `examples/tickets.csv`：可复现的审计示例数据
+- `rmb_uppercase_test.mbt` / `audit_test.mbt`：28 组测试（转换边界、往返性质、审计业务样本、日期边界、CSV 文件级错误）
 
 ## 许可证
 

@@ -1,6 +1,6 @@
 name = "qianlingyu666/rmb_uppercase"
 
-version = "0.1.0"
+version = "0.2.0"
 
 readme = "README.md"
 
@@ -8,8 +8,8 @@ repository = "https://github.com/qianlingyu666/rmb-uppercase"
 
 license = "MIT"
 
-keywords = [ "rmb", "chinese", "uppercase", "money" ]
+keywords = [ "rmb", "chinese", "uppercase", "money", "audit", "invoice" ]
 
 preferred_target = "wasm-gc"
 
-description = "人民币金额中文大写转换库：字符串解析，避免浮点误差"
+description = "票据金额与出票日期批量合规审计工具：大小写一致性、填写规范与日期防变造规则校验，逐行诊断报告"

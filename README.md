@@ -152,7 +152,7 @@ moon run cmd/main -- 1.05 1001 1234.56        # 金额转大写
 moon run cmd/main -- --csv 1.05,1001          # CSV 批量转换
 moon run cmd/main -- --date 10 20             # 出票日期大写
 moon run cmd/main -- --help                   # 用法（任意位置可用）
-moon test                                     # 37 组测试
+moon test                                     # 38 组测试
 ```
 
 ## 转换约定（底层）
@@ -168,7 +168,7 @@ moon test                                     # 37 组测试
 - `rmb_uppercase.mbt` / `parse.mbt` / `format.mbt` / `validate.mbt` / `batch.mbt`：底层转换与校验
 - `cmd/main/main.mbt`：命令行工具
 - `examples/tickets.csv`：可复现的审计示例数据
-- `rmb_uppercase_test.mbt` / `audit_test.mbt`：37 组测试（转换边界、500 组往返性质、审计业务样本、零省略边界、日期边界、CSV 文件级错误、诊断定位、规则 ID、指纹向量、反模式提示）
+- `rmb_uppercase_test.mbt` / `audit_test.mbt`：38 组测试（转换边界、500 组往返性质、审计业务样本、零省略边界、日期边界、CSV 文件级错误、诊断定位、规则 ID、指纹向量、反模式提示）
 
 ## 许可证
 

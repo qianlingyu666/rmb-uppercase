@@ -8,7 +8,11 @@
 /// amount 为小写金额，uppercase 为大写金额，
 /// date 为出票日期大写（可选列，可留空）。
 /// 表头也接受中文：金额，大写金额，出票日期。
-/// 字段不含逗号（小写金额不写千分位），可用双引号包裹。
+/// 解析按 RFC 4180 常用子集：接受 UTF-8 BOM 头、CRLF/LF 换行；
+/// 双引号包裹的字段可含逗号与换行（多行字段按起始行号计），
+/// 字段内双引号用两个双引号转义（""）；未加引号字段两端空白裁剪，
+/// 引号内内容原样保留。引号未闭合、字段内出现未转义引号等
+/// 结构错误逐行诊断（CSV-02），不静默错解析。
 /// 空行跳过但行号按原始行号计；坏行只产生本行诊断，
 /// 不影响其他行（失败隔离）。
 
@@ -69,16 +73,141 @@ fn row_status(diagnostics : Array[Diagnostic]) -> String {
 }
 
 ///|
-fn split_csv_line(line : String) -> Array[String] {
-  let fields : Array[String] = []
-  for part in line.split(",") {
-    let mut field = part.trim().to_owned()
-    if field.length() >= 2 && field.has_prefix("\"") && field.has_suffix("\"") {
-      field = field[1:field.length() - 1].to_owned()
-    }
-    fields.push(field)
+/// 一条 CSV 记录：line 为记录起始的原始行号（多行引号字段
+/// 按起始行计），error 非空表示结构错误（如引号未闭合）。
+priv struct CsvRecord {
+  line : Int32
+  fields : Array[String]
+  raw : String
+  error : String
+}
+
+///|
+/// CSV 解析（RFC 4180 常用子集）：BOM、CRLF/LF、引号字段
+/// （可含逗号/换行、"" 转义）。空行也返回记录，由调用方跳过，
+/// 以便原始行号不丢失。
+fn parse_csv(content : String) -> Array[CsvRecord] {
+  let mut text = content
+  if text.has_prefix("\u{feff}") {
+    text = text[1:].to_owned()
   }
-  fields
+  let chars = text.to_array()
+  let records : Array[CsvRecord] = []
+  let mut fields : Array[String] = []
+  let mut field = StringBuilder()
+  let mut raw = StringBuilder()
+  let mut field_quoted = false
+  let mut after_quote = false
+  let mut in_quotes = false
+  let mut record_error = ""
+  let mut line_no = 1
+  let mut record_line = 1
+  let mut i = 0
+  while i < chars.length() {
+    let c = chars[i]
+    if in_quotes {
+      raw.write_string(c.to_string())
+      if c == '"' {
+        if i + 1 < chars.length() && chars[i + 1] == '"' {
+          raw.write_string("\"")
+          field.write_string("\"")
+          i = i + 2
+          continue
+        }
+        in_quotes = false
+        after_quote = true
+      } else {
+        if c == '\n' {
+          line_no = line_no + 1
+        }
+        field.write_string(c.to_string())
+      }
+      i = i + 1
+      continue
+    }
+    match c {
+      '"' =>
+        if field.to_string().trim().length() == 0 && !field_quoted {
+          // 字段起始引号：丢弃引号前的空白，进入引号字段
+          field = StringBuilder()
+          field_quoted = true
+          in_quotes = true
+          raw.write_string("\"")
+        } else {
+          if record_error.length() == 0 {
+            record_error = "字段内出现未转义的双引号"
+          }
+          raw.write_string("\"")
+          field.write_string("\"")
+        }
+      ',' => {
+        raw.write_string(",")
+        fields.push(
+          if field_quoted {
+            field.to_string()
+          } else {
+            field.to_string().trim().to_owned()
+          },
+        )
+        field = StringBuilder()
+        field_quoted = false
+        after_quote = false
+      }
+      '\n' | '\r' => {
+        if c == '\r' && i + 1 < chars.length() && chars[i + 1] == '\n' {
+          i = i + 1
+        }
+        fields.push(
+          if field_quoted {
+            field.to_string()
+          } else {
+            field.to_string().trim().to_owned()
+          },
+        )
+        records.push({
+          line: record_line,
+          fields,
+          raw: raw.to_string(),
+          error: record_error,
+        })
+        fields = []
+        field = StringBuilder()
+        raw = StringBuilder()
+        field_quoted = false
+        after_quote = false
+        record_error = ""
+        line_no = line_no + 1
+        record_line = line_no
+      }
+      _ => {
+        raw.write_string(c.to_string())
+        if !(after_quote && (c == ' ' || c == '\t')) {
+          field.write_string(c.to_string())
+        }
+      }
+    }
+    i = i + 1
+  }
+  if in_quotes && record_error.length() == 0 {
+    record_error = "引号未闭合"
+  }
+  // 文件末尾无换行的最后一条记录
+  if raw.to_string().length() > 0 || fields.length() > 0 {
+    fields.push(
+      if field_quoted {
+        field.to_string()
+      } else {
+        field.to_string().trim().to_owned()
+      },
+    )
+    records.push({
+      line: record_line,
+      fields,
+      raw: raw.to_string(),
+      error: record_error,
+    })
+  }
+  records
 }
 
 ///|
@@ -96,14 +225,11 @@ fn column_index(header : Array[String], names : Array[String]) -> Int32 {
 /// 返回一份只有一条文件级 error 诊断（row=0）的报告。
 pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
   let rows : Array[RowAudit] = []
-  let lines : Array[String] = []
-  for line in content.split("\n") {
-    lines.push(line.trim_end(chars="\r").to_owned())
-  }
-  // 找表头（第一个非空行）
+  let records = parse_csv(content)
+  // 找表头（第一条非空记录）
   let mut header_index = -1
-  for i, line in lines {
-    if line.trim().length() > 0 {
+  for i, record in records {
+    if record.raw.trim().length() > 0 {
       header_index = i
       break
     }
@@ -140,13 +266,13 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
       error_rows: 1,
     }
   }
-  let header = split_csv_line(lines[header_index])
+  let header = records[header_index].fields
   let amount_col = column_index(header, ["amount", "金额", "小写金额"])
   let uppercase_col = column_index(header, ["uppercase", "大写金额"])
   let date_col = column_index(header, ["date", "出票日期", "日期大写"])
   if amount_col < 0 || uppercase_col < 0 {
     rows.push({
-      row: header_index + 1,
+      row: records[header_index].line,
       amount: "",
       uppercase: "",
       date_uppercase: "",
@@ -157,7 +283,7 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
           "CSV-01",
           Error,
           "csv",
-          lines[header_index],
+          records[header_index].raw,
           "CSV 表头缺少 amount 或 uppercase 列",
           "amount,uppercase,date",
           "工具规则 CSV-01（非法规条文）：CSV 首行须为表头 amount,uppercase[,date]",
@@ -180,18 +306,32 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
   let mut passed = 0
   let mut warning_rows = 0
   let mut error_rows = 0
-  for i = header_index + 1; i < lines.length(); i = i + 1 {
-    let line = lines[i]
+  for i = header_index + 1; i < records.length(); i = i + 1 {
+    let record = records[i]
+    let line = record.raw
     if line.trim().length() == 0 {
       continue
     }
     total = total + 1
-    let fields = split_csv_line(line)
+    let fields = record.fields
     let diagnostics : Array[Diagnostic] = []
     let mut amount = ""
     let mut uppercase = ""
     let mut date_uppercase = ""
-    if fields.length() != header.length() {
+    if record.error.length() > 0 {
+      diagnostics.push(
+        diagnostic(
+          "CSV_ROW_FORMAT",
+          "CSV-02",
+          Error,
+          "csv",
+          line,
+          "CSV 结构错误：\{record.error}",
+          "",
+          "工具规则 CSV-02（非法规条文）：引号字段须闭合，字段内双引号用 \"\" 转义",
+        ),
+      )
+    } else if fields.length() != header.length() {
       diagnostics.push(
         diagnostic(
           "CSV_ROW_FORMAT",
@@ -240,7 +380,7 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
       _ => passed = passed + 1
     }
     rows.push({
-      row: i + 1,
+      row: record.line,
       amount,
       uppercase,
       date_uppercase,

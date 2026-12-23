@@ -897,3 +897,66 @@ test "反模式 PAT-03：单位错位与月日互换嫌疑" {
     ),
   )
 }
+
+///|
+test "CSV 边界：BOM、CRLF、引号逗号与双引号转义" {
+  // UTF-8 BOM + CRLF（Excel 导出常见形态）
+  let bom_crlf = @rmb_uppercase.audit_csv(
+    "\u{feff}amount,uppercase\r\n1001,人民币壹仟零壹元整\r\n",
+  )
+  assert_eq(bom_crlf.total, 1)
+  assert_eq(bom_crlf.passed, 1)
+  assert_eq(bom_crlf.rows[0].row, 2)
+  // 引号字段可含逗号：千分位金额被完整读入一个字段，
+  // 再由金额校验判不合法，而不是错位成字段数不一致
+  let quoted_comma = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n\"1,001\",人民币壹仟零壹元整",
+  )
+  assert_eq(quoted_comma.rows[0].amount, "1,001")
+  assert_true(has_code(quoted_comma.rows[0].diagnostics, "INVALID_AMOUNT"))
+  assert_true(!has_code(quoted_comma.rows[0].diagnostics, "CSV_ROW_FORMAT"))
+  // 字段内双引号转义（"" -> "）
+  let escaped = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n100,\"人民币\"\"壹佰元整\"",
+  )
+  assert_eq(escaped.rows[0].uppercase, "人民币\"壹佰元整")
+  // 引号包裹的正常字段
+  let quoted_ok = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n\"1001\",\"人民币壹仟零壹元整\"",
+  )
+  assert_eq(quoted_ok.passed, 1)
+}
+
+///|
+test "CSV 边界：多行引号字段、空行行号与结构错误隔离" {
+  // 多行引号字段：记录按起始行号计，后续行行号不偏移
+  let multiline = @rmb_uppercase.audit_csv(
+    "amount,uppercase,date\n1001,\"人民币壹仟零壹元整\n\",零壹月壹拾伍日\n100,人民币壹佰元整,零壹月壹拾伍日",
+  )
+  assert_eq(multiline.total, 2)
+  assert_eq(multiline.rows[0].row, 2)
+  assert_eq(multiline.rows[1].row, 4)
+  assert_eq(multiline.passed, 2)
+  // 空行跳过，原始行号保持
+  let blank = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n\n1001,人民币壹仟零壹元整\n\n100,人民币壹佰元整",
+  )
+  assert_eq(blank.total, 2)
+  assert_eq(blank.rows[0].row, 3)
+  assert_eq(blank.rows[1].row, 5)
+  // 引号未闭合：逐行诊断 CSV-02，不静默错解析、不崩溃
+  let unclosed = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n100,\"人民币壹佰元整",
+  )
+  assert_eq(unclosed.error_rows, 1)
+  assert_true(has_code(unclosed.rows[0].diagnostics, "CSV_ROW_FORMAT"))
+  // 字段数不一致与空字段仍逐行诊断（失败隔离）
+  let mixed = @rmb_uppercase.audit_csv(
+    "amount,uppercase,date\n100,人民币壹佰元整\n,人民币壹佰元整,零壹月壹拾伍日\n1001,人民币壹仟零壹元整,零壹月壹拾伍日",
+  )
+  assert_eq(mixed.total, 3)
+  assert_eq(mixed.error_rows, 2)
+  assert_eq(mixed.passed, 1)
+  assert_true(has_code(mixed.rows[0].diagnostics, "CSV_ROW_FORMAT"))
+  assert_true(has_code(mixed.rows[1].diagnostics, "EMPTY_FIELD"))
+}

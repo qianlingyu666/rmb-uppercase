@@ -70,15 +70,17 @@ test "审计：缺人民币字样,严格 error、兼容 warning" {
 }
 
 ///|
-test "审计：合法变体兼容模式接受、严格模式报错" {
-  // 圆、正、繁体、角后省整、节间零省略
+test "审计：合法变体兼容模式接受、严格模式报非规范 warning" {
+  // 圆、正、繁体、角后省整、附一第四项第（三）目允许的零保留/省略
   let variants = [
     ("100", "人民币壹佰圆整"),
     ("100", "人民币壹佰元正"),
     ("10000", "人民币壹萬元整"),
     ("1.5", "人民币壹元伍角"),
-    ("10001", "人民币壹万壹元整"),
-    ("101000000", "人民币壹亿壹佰万元整"),
+    ("1680.32", "人民币壹仟陆佰捌拾元零叁角贰分"),
+    ("107000.53", "人民币壹拾万零柒仟元伍角叁分"),
+    ("107000.53", "人民币壹拾万柒仟元零伍角叁分"),
+    ("100000.50", "人民币壹拾万元零伍角整"),
   ]
   for pair in variants {
     let (amount, uppercase) = pair
@@ -93,14 +95,91 @@ test "审计：合法变体兼容模式接受、严格模式报错" {
     )
     assert_true(@rmb_uppercase.amounts_consistent(amount, uppercase))
   }
+  // 严格模式：合法变体只报非规范 warning，不称违法、不报 error
   let strict = @rmb_uppercase.audit_amount("100", "人民币壹佰圆整")
   assert_true(has_code(strict, "AMOUNT_FORMAT_NONCOMPLIANT"))
-  assert_eq(severity_of(strict, "AMOUNT_FORMAT_NONCOMPLIANT"), "error")
+  assert_eq(severity_of(strict, "AMOUNT_FORMAT_NONCOMPLIANT"), "warning")
+  let strict_zero = @rmb_uppercase.audit_amount(
+    "1680.32", "人民币壹仟陆佰捌拾元零叁角贰分",
+  )
+  assert_eq(severity_of(strict_zero, "AMOUNT_FORMAT_NONCOMPLIANT"), "warning")
+}
+
+///|
+test "审计：零省略边界按附一第四项数位条件判定" {
+  // 合法：规范形式或附一第四项第（三）目允许的零保留/省略，
+  // 兼容模式不得报 error/warning（规范形式无诊断，变体记 info）
+  let legal = [
+    ("10001", "人民币壹万零壹元整"),
+    ("100000001", "人民币壹亿零壹元整"),
+    ("100100001", "人民币壹亿零壹拾万零壹元整"),
+    ("1680.32", "人民币壹仟陆佰捌拾元零叁角贰分"),
+    ("1680.32", "人民币壹仟陆佰捌拾元叁角贰分"),
+    ("100000.50", "人民币壹拾万元零伍角整"),
+    ("100000.50", "人民币壹拾万元伍角整"),
+    ("325.04", "人民币叁佰贰拾伍元零肆分"),
+    ("16409.02", "人民币壹万陆仟肆佰零玖元零贰分"),
+    ("100000.01", "人民币壹拾万元零壹分"),
+    ("6007.14", "人民币陆仟零柒元壹角肆分"),
+    ("1000001", "人民币壹佰万零壹元整"),
+    ("107000.53", "人民币壹拾万零柒仟元伍角叁分"),
+    ("107000.53", "人民币壹拾万柒仟元零伍角叁分"),
+    ("107000.53", "人民币壹拾万柒仟元伍角叁分"),
+  ]
+  for pair in legal {
+    let (amount, uppercase) = pair
+    let diagnostics = @rmb_uppercase.audit_amount(
+      amount,
+      uppercase,
+      mode=@rmb_uppercase.AuditMode::Compat,
+    )
+    assert_true(
+      diagnostics.all(fn(d) { d.severity.to_string() == "info" }),
+      msg="合法写法不应报 warning/error：\{amount} \{uppercase}",
+    )
+  }
+  // 不合规：数值可解析且一致，但零的写法违反附一第四项，
+  // 兼容模式 warning、严格模式 error
+  let noncompliant = [
+    ("10001", "人民币壹万壹元整"),
+    ("100000001", "人民币壹亿壹元整"),
+    ("100100001", "人民币壹亿壹拾万壹元整"),
+    ("325.04", "人民币叁佰贰拾伍元肆分"),
+    ("16409.02", "人民币壹万陆仟肆佰零玖元贰分"),
+    ("100000.01", "人民币壹拾万元壹分"),
+    ("6007.14", "人民币陆仟零零柒元壹角肆分"),
+    ("1000001", "人民币壹佰万壹元整"),
+    ("107000.53", "人民币壹拾万零柒仟元零伍角叁分"),
+    ("101000000", "人民币壹亿壹佰万元整"),
+  ]
+  for pair in noncompliant {
+    let (amount, uppercase) = pair
+    let compat = @rmb_uppercase.audit_amount(
+      amount,
+      uppercase,
+      mode=@rmb_uppercase.AuditMode::Compat,
+    )
+    assert_true(
+      has_code(compat, "AMOUNT_FORMAT_NONCOMPLIANT"),
+      msg="不合规写法应报格式诊断：\{amount} \{uppercase}",
+    )
+    assert_eq(
+      severity_of(compat, "AMOUNT_FORMAT_NONCOMPLIANT"),
+      "warning",
+      msg="兼容模式不合规写法为 warning：\{uppercase}",
+    )
+    let strict = @rmb_uppercase.audit_amount(amount, uppercase)
+    assert_eq(
+      severity_of(strict, "AMOUNT_FORMAT_NONCOMPLIANT"),
+      "error",
+      msg="严格模式不合规写法为 error：\{uppercase}",
+    )
+  }
 }
 
 ///|
 test "审计：数值正确但写法不合规为 warning" {
-  // 角位为零、分位非零时元后必须写零（附一第四条第（四）项）
+  // 角位为零、分位非零时元后必须写零（附一第四项第（四）目）
   let missing_zero = @rmb_uppercase.audit_amount(
     "1.05",
     "人民币壹元伍分",
@@ -111,7 +190,7 @@ test "审计：数值正确但写法不合规为 warning" {
   assert_true(
     @rmb_uppercase.amounts_consistent("1.05", "人民币壹元伍分"),
   )
-  // 中间有零必须写零,不能省略（附一第四条第（一）项）
+  // 中间有零必须写零,不能省略（附一第四项第（一）目）
   let dropped_zero = @rmb_uppercase.audit_amount(
     "1009",
     "人民币壹仟玖元整",
@@ -460,7 +539,7 @@ test "诊断规则 ID：每条诊断可按编号回溯依据" {
     ),
     "AMT-01",
   )
-  // AMT-02 人民币字样（附一第三条）
+  // AMT-02 人民币字样（附一第三项）
   assert_eq(
     rule_id_of(
       @rmb_uppercase.audit_amount("1001", "壹仟零壹元整"),
@@ -468,7 +547,7 @@ test "诊断规则 ID：每条诊断可按编号回溯依据" {
     ),
     "AMT-02",
   )
-  // AMT-03 字形变体（圆/正/繁体，附一第一、二条）
+  // AMT-03 字形变体（圆/正/繁体，附一第一、二项）
   assert_eq(
     rule_id_of(
       @rmb_uppercase.audit_amount(
@@ -480,7 +559,7 @@ test "诊断规则 ID：每条诊断可按编号回溯依据" {
     ),
     "AMT-03",
   )
-  // AMT-04 零/整省略边界（附一第二、四条）
+  // AMT-04 零/整省略边界（附一第二、四项）
   assert_eq(
     rule_id_of(
       @rmb_uppercase.audit_amount(
@@ -492,7 +571,7 @@ test "诊断规则 ID：每条诊断可按编号回溯依据" {
     ),
     "AMT-04",
   )
-  // AMT-05 禁用简化字（附一第一条）
+  // AMT-05 禁用简化字（附一第一项）
   assert_eq(
     rule_id_of(
       @rmb_uppercase.audit_amount("100", "人民币一百元整"),
@@ -515,7 +594,7 @@ test "诊断规则 ID：每条诊断可按编号回溯依据" {
     ),
     "INPUT-01",
   )
-  // DATE-01 防变造前缀（附一第四条第（六）项）；DATE-02 日期有效性
+  // DATE-01 防变造前缀（附一第六项）；DATE-02 日期有效性
   assert_eq(
     rule_id_of(
       @rmb_uppercase.audit_date(

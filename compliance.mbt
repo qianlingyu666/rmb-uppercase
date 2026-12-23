@@ -39,7 +39,7 @@ pub fn Severity::to_string(self : Severity) -> String {
 ///|
 /// 审计模式。Strict 按附一规范形式逐字核对；
 /// Compat 接受附一允许的合法变体（圆/正、繁体字、
-/// 节间零的合法省略、角后省略「整」），
+/// 附一第四项第（三）目允许的零省略/保留、角后省略「整」），
 /// 其余写法偏差在数值正确时只给 warning。
 #derive(Debug, Eq)
 pub(all) enum AuditMode {
@@ -218,7 +218,7 @@ fn cents_to_string(cents : Int64) -> String {
 }
 
 ///|
-/// 附一第一条禁止的简化字与俗字：
+/// 附一第一项禁止的简化字与俗字：
 /// 不得用一、二（两）、三、四、五、六、七、八、九、十、念、毛、另填写。
 fn illegal_simplified_char(c : Char) -> Bool {
   match c {
@@ -243,7 +243,7 @@ fn illegal_simplified_char(c : Char) -> Bool {
 ///|
 /// 把法规允许受理的变体字形归一化为规范形式：
 /// 圆/圓 -> 元（繁体字应受理），萬/億/陸/貳 -> 万/亿/陆/贰，
-/// 结尾的「正」->「整」（附一第二条：整（或正））。
+/// 结尾的「正」->「整」（附一第二项：整（或正））。
 /// 返回（归一化文本，是否用到了变体字形，第一个变体字的位置）。
 /// 位置为 body 中的字符下标（从 1 开始），无变体时为 -1。
 fn normalize_variants(body : String) -> (String, Bool, Int32) {
@@ -273,37 +273,107 @@ fn normalize_variants(body : String) -> (String, Bool, Int32) {
 }
 
 ///|
-/// 生成规范写法的全部合法变体（附一允许的省略）：
-/// - 角后省略「整」（附一第二条：在「角」之后可以不写「整」）；
-/// - 节单位「万」「亿」之后紧跟的「零」省略
-///   （附一第四条第（三）项：万位或元位为零等情形，
-///   可以只写一个零，也可以不写零）。
-/// 角位为零、分位非零时元后的「零」不在此列，必须保留
-/// （附一第四条第（四）项）。
-fn legal_variants(canonical : String) -> Array[String] {
-  let variants : Array[String] = [canonical]
-  let mut index = 0
-  while index < variants.length() {
-    let current = variants[index]
-    index = index + 1
-    // 角后省略「整」
-    if current.has_suffix("角整") {
-      let dropped = current[:current.length() - 1].to_owned()
-      if !variants.contains(dropped) {
-        variants.push(dropped)
+/// 生成规范写法的全部合法变体。零的省略/保留严格按数位条件判定，
+/// 不得见零就删（附一第四项）：
+/// - 角后省略「整」（附一第二项：在「角」之后可以不写「整」）；
+/// - 附一第四项第（三）目：万位或元位为 0、且其后一位
+///   （千位/角位）非 0 时，该位置的「零」可写可不写。
+///   本库规范形式在元位为 0 时不写零（如 1680.32 ->
+///   壹仟陆佰捌拾元叁角贰分），带零写法
+///   （壹仟陆佰捌拾元零叁角贰分）同为合法变体；
+///   万节整节为零时桥接零（如 100007000 -> 壹亿零柒仟元整）
+///   在万位为 0、千位非 0 时可省略。
+///   万后、元后两个可选零不得同时出现（附一第四项第（三）目
+///   「只写一个零」；107000.53 的两种带零写法各保留一个零，
+///   两零同现不合规，两零全省合法）。
+/// - 其余零一律必填：中间有 0 写零、连续 0 只写一个零
+///   （第四项第（一）（二）目，如 10001 必须写壹万零壹，
+///   壹万壹不合规）；角位为 0、分位非 0 时元后零必填
+///   （第四项第（四）目，优先于第（三）目）。
+fn legal_variants(amount : String, canonical : String) -> Array[String] {
+  let cents = match amount_to_cents(amount) {
+    Ok(value) => if value < 0L { -value } else { value }
+    Err(_) => 0L
+  }
+  let integer = cents / 100L
+  let jiao = cents % 100L / 10L
+  let wan_digit = integer / 10000L % 10L
+  let qian_digit = integer / 1000L % 10L
+  let yuan_digit = integer % 10L
+  let chars = canonical.to_array()
+  // 万后零的位置：有「万」时在其后；万节整节为零时为亿后桥接零
+  let mut wan_slot = -1
+  let mut wan_has_zero = false
+  for i, c in chars {
+    if c == '万' {
+      wan_slot = i + 1
+      wan_has_zero = i + 1 < chars.length() && chars[i + 1] == '零'
+    }
+  }
+  if wan_slot < 0 && integer >= 100000000L && integer / 10000L % 10000L == 0L {
+    for i, c in chars {
+      if c == '亿' && i + 1 < chars.length() && chars[i + 1] == '零' {
+        wan_slot = i + 1
+        wan_has_zero = true
       }
     }
-    // 节单位之后的「零」省略
-    let chars = current.to_array()
-    for i = 1; i < chars.length(); i = i + 1 {
-      if chars[i] == '零' && (chars[i - 1] == '万' || chars[i - 1] == '亿') {
-        let buf = StringBuilder()
-        for j, c in chars {
-          if j != i {
-            buf.write_string(c.to_string())
+  }
+  let wan_optional = wan_slot >= 0 && wan_digit == 0L && qian_digit != 0L
+  // 元后零的位置
+  let mut yuan_slot = -1
+  let mut yuan_has_zero = false
+  for i, c in chars {
+    if c == '元' {
+      yuan_slot = i + 1
+      yuan_has_zero = i + 1 < chars.length() && chars[i + 1] == '零'
+    }
+  }
+  let yuan_optional = yuan_slot >= 0 &&
+    integer != 0L &&
+    yuan_digit == 0L &&
+    jiao != 0L
+  let variants : Array[String] = []
+  for wan_present in [false, true] {
+    if !wan_optional && wan_present != wan_has_zero {
+      continue
+    }
+    for yuan_present in [false, true] {
+      if !yuan_optional && yuan_present != yuan_has_zero {
+        continue
+      }
+      // 两个可选零不得同时出现（只写一个零）
+      if wan_optional && yuan_optional && wan_present && yuan_present {
+        continue
+      }
+      let buf = StringBuilder()
+      for i = 0; i <= chars.length(); i = i + 1 {
+        if i == wan_slot && wan_optional && wan_present && !wan_has_zero {
+          buf.write_string("零")
+        }
+        if i == yuan_slot && yuan_optional && yuan_present && !yuan_has_zero {
+          buf.write_string("零")
+        }
+        if i < chars.length() {
+          let drop_wan_zero = i == wan_slot &&
+            wan_optional &&
+            !wan_present &&
+            wan_has_zero
+          let drop_yuan_zero = i == yuan_slot &&
+            yuan_optional &&
+            !yuan_present &&
+            yuan_has_zero
+          if !drop_wan_zero && !drop_yuan_zero {
+            buf.write_string(chars[i].to_string())
           }
         }
-        let dropped = buf.to_string()
+      }
+      let variant = buf.to_string()
+      if !variants.contains(variant) {
+        variants.push(variant)
+      }
+      // 角后省略「整」
+      if variant.has_suffix("角整") {
+        let dropped = variant[:variant.length() - 1].to_owned()
         if !variants.contains(dropped) {
           variants.push(dropped)
         }
@@ -315,23 +385,42 @@ fn legal_variants(canonical : String) -> Array[String] {
 
 ///|
 /// 解析大写金额主体（已去掉「人民币」前缀、已归一化变体字形）。
-/// 额外容忍「元X分」这种省略角位零的写法以便给出数值判断，
-/// 该写法本身会在合规检查中被标为不合规。
+/// 为给出数值层判断，额外容忍几种写法偏差（偏差本身会在
+/// 合规检查中被标为不合规）：连续零合并、元后零接角位
+/// （如壹拾万元零伍角）、元X分省略角位零（如壹元伍分）。
 fn parse_uppercase_body(body : String) -> Result[Int64, String] {
   let chars = body.to_array()
-  let mut text = body
+  let buf = StringBuilder()
+  let mut prev_was_zero = false
+  for i, c in chars {
+    if c == '零' && prev_was_zero {
+      continue
+    }
+    // 元零X角 -> 元X角（带零合法变体与两零同现的不合规写法都先解析数值）
+    if c == '零' &&
+      i > 0 &&
+      chars[i - 1] == '元' &&
+      i + 2 < chars.length() &&
+      chars[i + 2] == '角' {
+      continue
+    }
+    buf.write_string(c.to_string())
+    prev_was_zero = c == '零'
+  }
+  let mut text = buf.to_string()
+  let text_chars = text.to_array()
   // 壹元伍分 -> 壹元零伍分 后再解析
-  if chars.length() >= 3 &&
-    chars[chars.length() - 1] == '分' &&
-    chars[chars.length() - 3] == '元' {
-    let buf = StringBuilder()
-    for i, c in chars {
-      buf.write_string(c.to_string())
-      if i == chars.length() - 3 {
-        buf.write_string("零")
+  if text_chars.length() >= 3 &&
+    text_chars[text_chars.length() - 1] == '分' &&
+    text_chars[text_chars.length() - 3] == '元' {
+    let buf2 = StringBuilder()
+    for i, c in text_chars {
+      buf2.write_string(c.to_string())
+      if i == text_chars.length() - 3 {
+        buf2.write_string("零")
       }
     }
-    text = buf.to_string()
+    text = buf2.to_string()
   }
   match parse_uppercase(text) {
     Err(message) => Err(message)
@@ -399,7 +488,7 @@ pub fn audit_amount(
     )
     return diagnostics
   }
-  // 非法简化字：附一第一条明文禁止，直接判无法受理
+  // 非法简化字：附一第一项明文禁止，直接判无法受理
   let trim_offset = leading_blank_count(uppercase)
   for i, c in trimmed.to_array() {
     if illegal_simplified_char(c) {
@@ -412,7 +501,7 @@ pub fn audit_amount(
           uppercase,
           "大写金额含有禁用简化字「\{c}」",
           suggestion,
-          "附一第一条：不得用一、二（两）、三、四、五、六、七、八、九、十、念、毛、另填写",
+          "附一第一项：不得用一、二（两）、三、四、五、六、七、八、九、十、念、毛、另填写",
           position=trim_offset + i + 1,
         ),
       )
@@ -442,7 +531,7 @@ pub fn audit_amount(
         uppercase,
         "大写金额中留有空白",
         suggestion,
-        "附一第三条：大写金额应紧接「人民币」字样填写，不得留有空白",
+        "附一第三项：大写金额应紧接「人民币」字样填写，不得留有空白",
         position=blank_position,
       ),
     )
@@ -466,7 +555,7 @@ pub fn audit_amount(
         uppercase,
         "大写金额前未标明「人民币」字样",
         suggestion,
-        "附一第三条：中文大写金额数字前应标明「人民币」字样",
+        "附一第三项：中文大写金额数字前应标明「人民币」字样",
         position=trim_offset + 1,
       ),
     )
@@ -483,12 +572,12 @@ pub fn audit_amount(
           diagnostic(
             "AMOUNT_FORMAT_NONCOMPLIANT",
             "AMT-03",
-            Error,
+            Warning,
             "uppercase_amount",
             uppercase,
-            "大写金额使用了圆/正/繁体等变体字形，非规范形式",
+            "大写金额使用了圆/正/繁体等法规允许受理的变体字形，非本库规范形式（严格模式）",
             suggestion,
-            "附一第一条、第二条：规范形式用「元」「整」；繁体字应受理但非规范形式",
+            "附一第一项、第二项：规范形式用「元」「整」；繁体字应受理但非规范形式",
             position=body_position_in_original(
               trimmed, trim_offset, prefix_length, variant_position,
             ),
@@ -504,7 +593,7 @@ pub fn audit_amount(
             uppercase,
             "接受圆/正/繁体等法规允许受理的变体字形",
             suggestion,
-            "附一第一条：繁体字如贰、亿、陆、万、圆应受理；附一第二条：整（或正）",
+            "附一第一项：繁体字如贰、亿、陆、万、圆应受理；附一第二项：整（或正）",
             position=body_position_in_original(
               trimmed, trim_offset, prefix_length, variant_position,
             ),
@@ -516,19 +605,19 @@ pub fn audit_amount(
     return diagnostics
   }
   // 合法省略变体
-  if legal_variants(canonical).contains(normalized_body) {
+  if legal_variants(amount, canonical).contains(normalized_body) {
     match mode {
       Strict =>
         diagnostics.push(
           diagnostic(
             "AMOUNT_FORMAT_NONCOMPLIANT",
             "AMT-04",
-            Error,
+            Warning,
             "uppercase_amount",
             uppercase,
-            "大写金额省略了规范形式中的「零」或「整」",
+            "大写金额为法规允许的零/整省略或保留写法，非本库规范形式（严格模式）",
             suggestion,
-            "附一第二条、第四条第（三）项：省略写法可受理，但非规范形式",
+            "附一第二项、第四项第（三）目：合法变体可受理，非本库规范形式",
             position=body_position_in_original(
               trimmed,
               trim_offset,
@@ -545,9 +634,9 @@ pub fn audit_amount(
             Info,
             "uppercase_amount",
             uppercase,
-            "接受法规允许的零/整省略写法",
+            "接受法规允许的零/整保留或省略写法",
             suggestion,
-            "附一第二条、第四条第（三）项",
+            "附一第二项、第四项第（三）目",
             position=body_position_in_original(
               trimmed,
               trim_offset,
@@ -578,7 +667,7 @@ pub fn audit_amount(
           uppercase,
           "大写金额无法解析：\{message}",
           suggestion,
-          "附一第一条、第四条：大写金额须按规范字样与零的规则填写",
+          "附一第一项、第四项：大写金额须按规范字样与零的规则填写",
           position=body_position_in_original(
             trimmed, trim_offset, prefix_length, position,
           ),
@@ -618,7 +707,7 @@ pub fn audit_amount(
             uppercase,
             "金额数值正确，但大写写法不符合规范形式",
             suggestion,
-            "附一第二条、第四条：整与零的写法须符合规定",
+            "附一第二项、第四项：整与零的写法须符合规定",
             position=body_position_in_original(
               trimmed,
               trim_offset,

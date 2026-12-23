@@ -526,7 +526,7 @@ pub fn audit_amount(
     diagnostics.push(
       diagnostic(
         "AMOUNT_FORMAT_NONCOMPLIANT",
-        "AMT-02",
+        "AMT-02B",
         if mode == Strict {
           Error
         } else {
@@ -550,7 +550,7 @@ pub fn audit_amount(
     diagnostics.push(
       diagnostic(
         "MISSING_RMB_PREFIX",
-        "AMT-02",
+        "AMT-02A",
         if mode == Strict {
           Error
         } else {
@@ -616,7 +616,7 @@ pub fn audit_amount(
         diagnostics.push(
           diagnostic(
             "AMOUNT_FORMAT_NONCOMPLIANT",
-            "AMT-04",
+            "AMT-04A",
             Warning,
             "uppercase_amount",
             uppercase,
@@ -635,7 +635,7 @@ pub fn audit_amount(
         diagnostics.push(
           diagnostic(
             "LEGAL_VARIANT_ACCEPTED",
-            "AMT-04",
+            "AMT-04A",
             Info,
             "uppercase_amount",
             uppercase,
@@ -699,10 +699,21 @@ pub fn audit_amount(
           None => ()
         }
       } else {
+        // 规则细分：连续零/两可选零同现为 AMT-04C，
+        // 必填零省略、整缺失等其余写法不合规为 AMT-04B
+        let format_rule_id = if normalized_body.contains("零零") ||
+          (
+            normalized_body.contains("万零") &&
+            normalized_body.contains("元零")
+          ) {
+          "AMT-04C"
+        } else {
+          "AMT-04B"
+        }
         diagnostics.push(
           diagnostic(
             "AMOUNT_FORMAT_NONCOMPLIANT",
-            "AMT-04",
+            format_rule_id,
             if mode == Strict {
               Error
             } else {

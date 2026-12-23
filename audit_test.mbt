@@ -616,13 +616,20 @@ test "诊断规则 ID：每条诊断可按编号回溯依据" {
     ),
     "AMT-01",
   )
-  // AMT-02 人民币字样（附一第三项）
+  // AMT-02A 缺人民币字样、AMT-02B 大写留空白（附一第三项）
   assert_eq(
     rule_id_of(
       @rmb_uppercase.audit_amount("1001", "壹仟零壹元整"),
       "MISSING_RMB_PREFIX",
     ),
-    "AMT-02",
+    "AMT-02A",
+  )
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount("1001", "人民币 壹仟零壹元整"),
+      "AMOUNT_FORMAT_NONCOMPLIANT",
+    ),
+    "AMT-02B",
   )
   // AMT-03 字形变体（圆/正/繁体，附一第一、二项）
   assert_eq(
@@ -636,7 +643,7 @@ test "诊断规则 ID：每条诊断可按编号回溯依据" {
     ),
     "AMT-03",
   )
-  // AMT-04 零/整省略边界（附一第二、四项）
+  // AMT-04B 必填零省略（附一第四项第（四）目：角零分非零元后写零）
   assert_eq(
     rule_id_of(
       @rmb_uppercase.audit_amount(
@@ -646,7 +653,42 @@ test "诊断规则 ID：每条诊断可按编号回溯依据" {
       ),
       "AMOUNT_FORMAT_NONCOMPLIANT",
     ),
-    "AMT-04",
+    "AMT-04B",
+  )
+  // AMT-04A 合法零省略变体（附一第四项第（三）目）
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount(
+        "1680.32",
+        "人民币壹仟陆佰捌拾元零叁角贰分",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "LEGAL_VARIANT_ACCEPTED",
+    ),
+    "AMT-04A",
+  )
+  // AMT-04C 两可选零同现（107000.53 万后元后两零）与连续零
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount(
+        "107000.53",
+        "人民币壹拾万零柒仟元零伍角叁分",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "AMOUNT_FORMAT_NONCOMPLIANT",
+    ),
+    "AMT-04C",
+  )
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount(
+        "6007.14",
+        "人民币陆仟零零柒元壹角肆分",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "AMOUNT_FORMAT_NONCOMPLIANT",
+    ),
+    "AMT-04C",
   )
   // AMT-05 禁用简化字（附一第一项）
   assert_eq(

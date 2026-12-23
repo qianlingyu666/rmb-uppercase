@@ -38,7 +38,7 @@ moon run cmd/main -- --audit "$(cat examples/tickets.csv)" --compat
 第 2 行：通过
 第 3 行：通过
 第 4 行 [error] AMOUNT_MISMATCH（规则 AMT-01，uppercase_amount）：大小写金额不一致：小写 100.50，大写解析为 105.00；建议规范写法：人民币壹佰元伍角整；依据：《支付结算办法》第十三条：中文大写金额与阿拉伯数字必须一致
-第 5 行 [warning] AMOUNT_FORMAT_NONCOMPLIANT（规则 AMT-04，uppercase_amount，第6字）：金额数值正确，但大写写法不符合规范形式；建议规范写法：人民币壹元零伍分；依据：附一第二项、第四项：整与零的写法须符合规定
+第 5 行 [warning] AMOUNT_FORMAT_NONCOMPLIANT（规则 AMT-04B，uppercase_amount，第6字）：金额数值正确，但大写写法不符合规范形式；建议规范写法：人民币壹元零伍分；依据：附一第二项、第四项：整与零的写法须符合规定
 第 5 行 [warning] DATE_FORMAT_NONCOMPLIANT（规则 DATE-01，date_uppercase，第1字）：出票日期大写未按防变造规则规范填写；建议规范写法：零壹月壹拾伍日；依据：附一第六项：……
 第 6 行 [info] LEGAL_VARIANT_ACCEPTED（规则 AMT-03，uppercase_amount，第6字）：接受圆/正/繁体等法规允许受理的变体字形；……
 第 7 行 [error] INVALID_DATE（规则 DATE-02，date_uppercase）：出票日期不存在：2月30日；依据：日历规则 DATE-02（非法规条文）：……
@@ -48,7 +48,7 @@ moon run cmd/main -- --audit "$(cat examples/tickets.csv)" --compat
 
 退出码：有 error 行时为 1，全部通过（warning 不算失败）为 0，参数错误为 2，可直接接入脚本与流水线。`--json` 输出机器可读报告（含 `tool`、`version`、`rule_profile`、`mode`、校验指纹、汇总与逐行诊断，字段顺序固定、确定性输出，同样的输入产生逐字节一致的报告）。
 
-每条诊断带**规则 ID**（如 `AMT-01` 大小写一致、`AMT-02` 人民币字样、`DATE-01` 出票日期防变造前缀），可按编号在 [RULES.md](RULES.md) 规则矩阵中回溯判定依据与法规出处；CSV 结构等工具规则单独编号并注明非法规条文，不伪造出处。
+每条诊断带**规则 ID**（如 `AMT-01` 大小写一致、`AMT-02A` 缺人民币字样、`AMT-04B` 必填零省略、`DATE-01` 出票日期防变造前缀），可按编号在 [RULES.md](RULES.md) 规则矩阵中回溯判定依据与法规出处；CSV 结构等工具规则单独编号并注明非法规条文，不伪造出处。
 
 报告带**跨字段校验指纹**：对输入 CSV 原文 + 审计模式 + 规则集标识计算 SHA-256（自实现，标准向量验证），文本与 JSON 报告均输出。同输入同模式指纹一致，输入改一字或换模式指纹即变，用于对账留痕、二次抽检时证明报告与输入对应。它只是内容校验指纹，不是数字签名，不证明来源身份。
 
@@ -152,7 +152,7 @@ moon run cmd/main -- 1.05 1001 1234.56        # 金额转大写
 moon run cmd/main -- --csv 1.05,1001          # CSV 批量转换
 moon run cmd/main -- --date 10 20             # 出票日期大写
 moon run cmd/main -- --help                   # 用法（任意位置可用）
-moon test                                     # 38 组测试
+moon test                                     # 40 组测试
 ```
 
 ## 转换约定（底层）
@@ -168,7 +168,7 @@ moon test                                     # 38 组测试
 - `rmb_uppercase.mbt` / `parse.mbt` / `format.mbt` / `validate.mbt` / `batch.mbt`：底层转换与校验
 - `cmd/main/main.mbt`：命令行工具
 - `examples/tickets.csv`：可复现的审计示例数据
-- `rmb_uppercase_test.mbt` / `audit_test.mbt`：38 组测试（转换边界、500 组往返性质、审计业务样本、零省略边界、日期边界、CSV 文件级错误、诊断定位、规则 ID、指纹向量、反模式提示）
+- `rmb_uppercase_test.mbt` / `audit_test.mbt`：40 组测试（转换边界、500 组往返性质、审计业务样本、零省略边界、日期边界、CSV 文件级错误与解析边界、诊断定位、规则 ID、指纹向量、反模式提示）
 
 ## 许可证
 

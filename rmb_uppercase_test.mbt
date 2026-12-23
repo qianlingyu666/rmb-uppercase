@@ -99,71 +99,95 @@ test "ChatGPT 审查建议的边界用例" {
 
 ///|
 test "omit_zheng 选项" {
-  let options = Options::new(omit_zheng=true)
-  assert_eq(to_uppercase_with_options("1", options), Ok("壹元"))
-  assert_eq(to_uppercase_with_options("1.5", options), Ok("壹元伍角"))
-  assert_eq(to_uppercase_with_options("1.05", options), Ok("壹元零伍分"))
-  assert_eq(to_uppercase_with_options("1", Options::default()), Ok("壹元整"))
+  let options = @rmb_uppercase.Options::new(omit_zheng=true)
+  assert_eq(
+    @rmb_uppercase.to_uppercase_with_options("1", options),
+    Ok("壹元"),
+  )
+  assert_eq(
+    @rmb_uppercase.to_uppercase_with_options("1.5", options),
+    Ok("壹元伍角"),
+  )
+  assert_eq(
+    @rmb_uppercase.to_uppercase_with_options("1.05", options),
+    Ok("壹元零伍分"),
+  )
+  assert_eq(
+    @rmb_uppercase.to_uppercase_with_options(
+      "1",
+      @rmb_uppercase.Options::default(),
+    ),
+    Ok("壹元整"),
+  )
 }
 
 ///|
 test "大写转回金额" {
   assert_eq(
-    parse_uppercase("壹仟贰佰叁拾肆元伍角陆分"),
+    @rmb_uppercase.parse_uppercase("壹仟贰佰叁拾肆元伍角陆分"),
     Ok("1234.56"),
   )
-  assert_eq(parse_uppercase("壹元整"), Ok("1"))
-  assert_eq(parse_uppercase("壹元伍角整"), Ok("1.50"))
-  assert_eq(parse_uppercase("壹元零伍分"), Ok("1.05"))
-  assert_eq(parse_uppercase("壹亿零壹元整"), Ok("100000001"))
-  assert_eq(parse_uppercase("壹万零壹元整"), Ok("10001"))
-  assert_eq(parse_uppercase("零元零壹分"), Ok("0.01"))
-  assert_eq(parse_uppercase("负壹拾贰元叁角肆分"), Ok("-12.34"))
+  assert_eq(@rmb_uppercase.parse_uppercase("壹元整"), Ok("1"))
+  assert_eq(@rmb_uppercase.parse_uppercase("壹元伍角整"), Ok("1.50"))
+  assert_eq(@rmb_uppercase.parse_uppercase("壹元零伍分"), Ok("1.05"))
   assert_eq(
-    parse_uppercase(
+    @rmb_uppercase.parse_uppercase("壹亿零壹元整"),
+    Ok("100000001"),
+  )
+  assert_eq(@rmb_uppercase.parse_uppercase("壹万零壹元整"), Ok("10001"))
+  assert_eq(@rmb_uppercase.parse_uppercase("零元零壹分"), Ok("0.01"))
+  assert_eq(
+    @rmb_uppercase.parse_uppercase("负壹拾贰元叁角肆分"),
+    Ok("-12.34"),
+  )
+  assert_eq(
+    @rmb_uppercase.parse_uppercase(
       "玖仟玖佰玖拾玖亿玖仟玖佰玖拾玖万玖仟玖佰玖拾玖元玖角玖分",
     ),
     Ok("999999999999.99"),
   )
-  assert_true(parse_uppercase("壹佰") is Err(_))
-  assert_true(parse_uppercase("abc元整") is Err(_))
-  assert_true(parse_uppercase("") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹佰") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("abc元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("") is Err(_))
 }
 
 ///|
-test "normalize 与 format_grouped" {
-  assert_eq(normalize("1"), Ok("1.00"))
-  assert_eq(normalize("1.5"), Ok("1.50"))
-  assert_eq(normalize("-0"), Ok("0.00"))
-  assert_eq(normalize("-12.3"), Ok("-12.30"))
-  assert_eq(normalize("0.01"), Ok("0.01"))
-  assert_true(normalize("1.234") is Err(_))
-  assert_eq(format_grouped("1234567.8"), Ok("1,234,567.80"))
-  assert_eq(format_grouped("1001"), Ok("1,001.00"))
-  assert_eq(format_grouped("12.34"), Ok("12.34"))
-  assert_eq(format_grouped("-123456789.01"), Ok("-123,456,789.01"))
-  assert_eq(format_grouped("0"), Ok("0.00"))
-  assert_true(format_grouped("1,000") is Err(_))
+test "@rmb_uppercase.normalize 与 @rmb_uppercase.format_grouped" {
+  assert_eq(@rmb_uppercase.normalize("1"), Ok("1.00"))
+  assert_eq(@rmb_uppercase.normalize("1.5"), Ok("1.50"))
+  assert_eq(@rmb_uppercase.normalize("-0"), Ok("0.00"))
+  assert_eq(@rmb_uppercase.normalize("-12.3"), Ok("-12.30"))
+  assert_eq(@rmb_uppercase.normalize("0.01"), Ok("0.01"))
+  assert_true(@rmb_uppercase.normalize("1.234") is Err(_))
+  assert_eq(@rmb_uppercase.format_grouped("1234567.8"), Ok("1,234,567.80"))
+  assert_eq(@rmb_uppercase.format_grouped("1001"), Ok("1,001.00"))
+  assert_eq(@rmb_uppercase.format_grouped("12.34"), Ok("12.34"))
+  assert_eq(
+    @rmb_uppercase.format_grouped("-123456789.01"),
+    Ok("-123,456,789.01"),
+  )
+  assert_eq(@rmb_uppercase.format_grouped("0"), Ok("0.00"))
+  assert_true(@rmb_uppercase.format_grouped("1,000") is Err(_))
 }
 
 ///|
-test "is_valid 校验" {
-  assert_true(is_valid("1234.56"))
-  assert_true(is_valid("0"))
-  assert_true(is_valid("-0.01"))
-  assert_true(!is_valid(""))
-  assert_true(!is_valid("01"))
-  assert_true(!is_valid("1.234"))
-  assert_true(!is_valid("1,000"))
-  assert_true(is_valid_uppercase("壹仟零壹元整"))
-  assert_true(is_valid_uppercase("壹元伍角整"))
-  assert_true(!is_valid_uppercase("壹佰"))
-  assert_true(!is_valid_uppercase("1234.56"))
+test "@rmb_uppercase.is_valid 校验" {
+  assert_true(@rmb_uppercase.is_valid("1234.56"))
+  assert_true(@rmb_uppercase.is_valid("0"))
+  assert_true(@rmb_uppercase.is_valid("-0.01"))
+  assert_true(!@rmb_uppercase.is_valid(""))
+  assert_true(!@rmb_uppercase.is_valid("01"))
+  assert_true(!@rmb_uppercase.is_valid("1.234"))
+  assert_true(!@rmb_uppercase.is_valid("1,000"))
+  assert_true(@rmb_uppercase.is_valid_uppercase("壹仟零壹元整"))
+  assert_true(@rmb_uppercase.is_valid_uppercase("壹元伍角整"))
+  assert_true(!@rmb_uppercase.is_valid_uppercase("壹佰"))
+  assert_true(!@rmb_uppercase.is_valid_uppercase("1234.56"))
 }
 
 ///|
 test "往返一致性：金额 -> 大写 -> 金额" {
-  // parse_uppercase 的规范形式：整数不带小数，有角分时固定两位
+  // @rmb_uppercase.parse_uppercase 的规范形式：整数不带小数，有角分时固定两位
   let cases : Array[(String, String)] = [
     ("0", "0"),
     ("0.01", "0.01"),
@@ -184,8 +208,9 @@ test "往返一致性：金额 -> 大写 -> 金额" {
   ]
   for case in cases {
     let (amount, expected) = case
-    match to_uppercase(amount) {
-      Ok(upper) => assert_eq(parse_uppercase(upper), Ok(expected))
+    match @rmb_uppercase.to_uppercase(amount) {
+      Ok(upper) =>
+        assert_eq(@rmb_uppercase.parse_uppercase(upper), Ok(expected))
       Err(message) => fail("to_uppercase(\{amount}) 报错：\{message}")
     }
   }
@@ -199,24 +224,27 @@ test "往返一致性：大写 -> 金额 -> 大写" {
     "负壹拾贰元叁角肆分",
   ]
   for upper in uppers {
-    match parse_uppercase(upper) {
-      Ok(amount) => assert_eq(to_uppercase(amount), Ok(upper))
-      Err(message) => fail("parse_uppercase(\{upper}) 报错：\{message}")
+    match @rmb_uppercase.parse_uppercase(upper) {
+      Ok(amount) => assert_eq(@rmb_uppercase.to_uppercase(amount), Ok(upper))
+      Err(message) =>
+        fail("@rmb_uppercase.parse_uppercase(\{upper}) 报错：\{message}")
     }
   }
 }
 
 ///|
 test "批量转换与批量校验" {
-  let results = to_uppercase_batch(["1.05", "abc", "1001"])
+  let results = @rmb_uppercase.to_uppercase_batch(["1.05", "abc", "1001"])
   assert_eq(results.length(), 3)
   assert_eq(results[0], Ok("壹元零伍分"))
   assert_true(results[1] is Err(_))
   assert_eq(results[2], Ok("壹仟零壹元整"))
-  let (valid_count, first_error) = validate_batch(["1", "01", "2.5"])
+  let (valid_count, first_error) = @rmb_uppercase.validate_batch([
+    "1", "01", "2.5",
+  ])
   assert_eq(valid_count, 2)
   assert_true(first_error is Some(_))
-  let (all_valid, no_error) = validate_batch(["1", "2.5"])
+  let (all_valid, no_error) = @rmb_uppercase.validate_batch(["1", "2.5"])
   assert_eq(all_valid, 2)
   assert_true(no_error is None)
 }
@@ -224,27 +252,30 @@ test "批量转换与批量校验" {
 ///|
 test "反向解析严格校验" {
   // 合法写法仍可解析
-  assert_eq(parse_uppercase("壹仟零壹拾元整"), Ok("1010"))
-  assert_eq(parse_uppercase("壹亿零壹佰万元整"), Ok("101000000"))
-  assert_eq(parse_uppercase("零元整"), Ok("0"))
+  assert_eq(@rmb_uppercase.parse_uppercase("壹仟零壹拾元整"), Ok("1010"))
+  assert_eq(
+    @rmb_uppercase.parse_uppercase("壹亿零壹佰万元整"),
+    Ok("101000000"),
+  )
+  assert_eq(@rmb_uppercase.parse_uppercase("零元整"), Ok("0"))
   // 重复或逆序的节单位
-  assert_true(parse_uppercase("壹亿亿壹元整") is Err(_))
-  assert_true(parse_uppercase("壹万万壹元整") is Err(_))
-  assert_true(parse_uppercase("壹万元亿壹元整") is Err(_))
-  assert_true(parse_uppercase("壹万亿元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹亿亿壹元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹万万壹元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹万元亿壹元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹万亿元整") is Err(_))
   // 小单位重复、逆序或裸单位
-  assert_true(parse_uppercase("壹拾拾元整") is Err(_))
-  assert_true(parse_uppercase("壹拾佰元整") is Err(_))
-  assert_true(parse_uppercase("拾元整") is Err(_))
-  assert_true(parse_uppercase("壹佰拾元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹拾拾元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹拾佰元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("拾元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹佰拾元整") is Err(_))
   // 零的非法写法
-  assert_true(parse_uppercase("壹零零壹元整") is Err(_))
-  assert_true(parse_uppercase("壹零元整") is Err(_))
-  assert_true(parse_uppercase("零壹元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹零零壹元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹零元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("零壹元整") is Err(_))
   // 超过 12 位上限
-  assert_true(parse_uppercase("壹万亿元整") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹万亿元整") is Err(_))
   assert_true(
-    parse_uppercase(
+    @rmb_uppercase.parse_uppercase(
       "玖仟玖佰玖拾玖亿玖仟玖佰玖拾玖万玖仟玖佰玖拾玖元整",
     )
     is Ok(_),
@@ -263,26 +294,29 @@ test "往返性质测试（确定性伪随机 500 组）" {
     let yuan = cents / 100L
     let frac = cents % 100L
     let amount = if frac < 10L { "\{yuan}.0\{frac}" } else { "\{yuan}.\{frac}" }
-    let upper = to_uppercase(amount).unwrap()
-    let back = parse_uppercase(upper).unwrap()
-    let expected = normalize(amount).unwrap()
+    let upper = @rmb_uppercase.to_uppercase(amount).unwrap()
+    let back = @rmb_uppercase.parse_uppercase(upper).unwrap()
+    let expected = @rmb_uppercase.normalize(amount).unwrap()
     let expected_trimmed = if frac == 0L { "\{yuan}" } else { expected }
     assert_eq(back, expected_trimmed)
     // 同一金额重复转换结果一致
-    assert_eq(to_uppercase(amount).unwrap(), upper)
+    assert_eq(@rmb_uppercase.to_uppercase(amount).unwrap(), upper)
   }
 }
 
 ///|
 test "进位与上限两侧边界" {
-  assert_eq(to_uppercase("9999.99"), Ok("玖仟玖佰玖拾玖元玖角玖分"))
-  assert_eq(to_uppercase("10000"), Ok("壹万元整"))
   assert_eq(
-    to_uppercase("99999999"),
+    @rmb_uppercase.to_uppercase("9999.99"),
+    Ok("玖仟玖佰玖拾玖元玖角玖分"),
+  )
+  assert_eq(@rmb_uppercase.to_uppercase("10000"), Ok("壹万元整"))
+  assert_eq(
+    @rmb_uppercase.to_uppercase("99999999"),
     Ok("玖仟玖佰玖拾玖万玖仟玖佰玖拾玖元整"),
   )
-  assert_eq(to_uppercase("100000000"), Ok("壹亿元整"))
-  assert_true(to_uppercase("999999999999.99") is Ok(_))
-  assert_true(to_uppercase("1000000000000") is Err(_))
-  assert_true(parse_uppercase("壹兆元整") is Err(_))
+  assert_eq(@rmb_uppercase.to_uppercase("100000000"), Ok("壹亿元整"))
+  assert_true(@rmb_uppercase.to_uppercase("999999999999.99") is Ok(_))
+  assert_true(@rmb_uppercase.to_uppercase("1000000000000") is Err(_))
+  assert_true(@rmb_uppercase.parse_uppercase("壹兆元整") is Err(_))
 }

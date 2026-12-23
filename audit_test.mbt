@@ -1,0 +1,289 @@
+///|
+fn has_code(
+  diagnostics : Array[@rmb_uppercase.Diagnostic],
+  code : String,
+) -> Bool {
+  diagnostics.any(fn(d) { d.code == code })
+}
+
+///|
+fn severity_of(
+  diagnostics : Array[@rmb_uppercase.Diagnostic],
+  code : String,
+) -> String {
+  for d in diagnostics {
+    if d.code == code {
+      return d.severity.to_string()
+    }
+  }
+  ""
+}
+
+///|
+test "审计：完全合规的票据无诊断" {
+  let diagnostics = @rmb_uppercase.audit_ticket(
+    "1001",
+    "人民币壹仟零壹元整",
+    date_uppercase="零壹月壹拾伍日",
+  )
+  assert_eq(diagnostics.length(), 0)
+  assert_true(
+    @rmb_uppercase.amounts_consistent(
+      "1234.56", "人民币壹仟贰佰叁拾肆元伍角陆分",
+    ),
+  )
+  assert_true(@rmb_uppercase.amounts_consistent("0", "人民币零元整"))
+}
+
+///|
+test "审计：大小写不一致为 error 并给建议写法" {
+  let diagnostics = @rmb_uppercase.audit_amount(
+    "100.50", "人民币壹佰零伍元整",
+  )
+  assert_true(has_code(diagnostics, "AMOUNT_MISMATCH"))
+  assert_eq(severity_of(diagnostics, "AMOUNT_MISMATCH"), "error")
+  assert_eq(diagnostics[0].suggestion, "人民币壹佰元伍角整")
+  assert_true(
+    !@rmb_uppercase.amounts_consistent("100.50", "人民币壹佰零伍元整"),
+  )
+  // 小写金额本身不合法
+  let bad = @rmb_uppercase.audit_amount("1.234", "人民币壹元整")
+  assert_true(has_code(bad, "INVALID_AMOUNT"))
+  // 大写无法解析
+  let unparsable = @rmb_uppercase.audit_amount("1", "人民币壹元整整")
+  assert_true(has_code(unparsable, "INVALID_AMOUNT"))
+}
+
+///|
+test "审计：缺人民币字样,严格 error、兼容 warning" {
+  let strict = @rmb_uppercase.audit_amount("1001", "壹仟零壹元整")
+  assert_true(has_code(strict, "MISSING_RMB_PREFIX"))
+  assert_eq(severity_of(strict, "MISSING_RMB_PREFIX"), "error")
+  let compat = @rmb_uppercase.audit_amount(
+    "1001",
+    "壹仟零壹元整",
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  assert_eq(severity_of(compat, "MISSING_RMB_PREFIX"), "warning")
+  // 数值一致性不受缺前缀影响
+  assert_true(@rmb_uppercase.amounts_consistent("1001", "壹仟零壹元整"))
+}
+
+///|
+test "审计：合法变体兼容模式接受、严格模式报错" {
+  // 圆、正、繁体、角后省整、节间零省略
+  let variants = [
+    ("100", "人民币壹佰圆整"),
+    ("100", "人民币壹佰元正"),
+    ("10000", "人民币壹萬元整"),
+    ("1.5", "人民币壹元伍角"),
+    ("10001", "人民币壹万壹元整"),
+    ("101000000", "人民币壹亿壹佰万元整"),
+  ]
+  for pair in variants {
+    let (amount, uppercase) = pair
+    let compat = @rmb_uppercase.audit_amount(
+      amount,
+      uppercase,
+      mode=@rmb_uppercase.AuditMode::Compat,
+    )
+    assert_true(
+      compat.all(fn(d) { d.severity.to_string() != "error" }),
+      msg="兼容模式应接受合法变体：\{uppercase}",
+    )
+    assert_true(@rmb_uppercase.amounts_consistent(amount, uppercase))
+  }
+  let strict = @rmb_uppercase.audit_amount("100", "人民币壹佰圆整")
+  assert_true(has_code(strict, "AMOUNT_FORMAT_NONCOMPLIANT"))
+  assert_eq(severity_of(strict, "AMOUNT_FORMAT_NONCOMPLIANT"), "error")
+}
+
+///|
+test "审计：数值正确但写法不合规为 warning" {
+  // 角位为零、分位非零时元后必须写零（附一第四条第（四）项）
+  let missing_zero = @rmb_uppercase.audit_amount(
+    "1.05",
+    "人民币壹元伍分",
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  assert_true(has_code(missing_zero, "AMOUNT_FORMAT_NONCOMPLIANT"))
+  assert_eq(severity_of(missing_zero, "AMOUNT_FORMAT_NONCOMPLIANT"), "warning")
+  assert_true(
+    @rmb_uppercase.amounts_consistent("1.05", "人民币壹元伍分"),
+  )
+  // 中间有零必须写零,不能省略（附一第四条第（一）项）
+  let dropped_zero = @rmb_uppercase.audit_amount(
+    "1009",
+    "人民币壹仟玖元整",
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  assert_true(has_code(dropped_zero, "AMOUNT_FORMAT_NONCOMPLIANT"))
+  // 留有空白
+  let spaced = @rmb_uppercase.audit_amount(
+    "100",
+    "人民币 壹佰元整",
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  assert_true(has_code(spaced, "AMOUNT_FORMAT_NONCOMPLIANT"))
+}
+
+///|
+test "审计：非法简化字直接判 error" {
+  for
+    uppercase in [
+      "人民币一百元整", "人民币壹佰毛", "人民币拾元整", "人民币100元整",
+    ] {
+    let diagnostics = @rmb_uppercase.audit_amount(
+      "100",
+      uppercase,
+      mode=@rmb_uppercase.AuditMode::Compat,
+    )
+    assert_true(
+      has_code(diagnostics, "INVALID_AMOUNT"),
+      msg="应拒绝非法写法：\{uppercase}",
+    )
+  }
+}
+
+///|
+test "出票日期大写生成：防变造前缀规则" {
+  let cases = [
+    (1, 15, "零壹月壹拾伍日"),
+    (10, 20, "零壹拾月零贰拾日"),
+    (3, 5, "叁月零伍日"),
+    (12, 31, "壹拾贰月叁拾壹日"),
+    (1, 1, "零壹月零壹日"),
+    (2, 9, "零贰月零玖日"),
+    (10, 10, "零壹拾月零壹拾日"),
+    (11, 11, "壹拾壹月壹拾壹日"),
+    (1, 19, "零壹月壹拾玖日"),
+    (1, 20, "零壹月零贰拾日"),
+    (1, 30, "零壹月零叁拾日"),
+    (4, 30, "肆月零叁拾日"),
+  ]
+  for entry in cases {
+    let (month, day, expected) = entry
+    assert_eq(@rmb_uppercase.date_to_uppercase(month, day), Ok(expected))
+    assert_eq(@rmb_uppercase.parse_date_uppercase(expected), Ok((month, day)))
+  }
+}
+
+///|
+test "出票日期：真实日历有效性与闰年" {
+  // 无年份：2月29日接受,2月30日、4月31日拒绝
+  assert_true(@rmb_uppercase.date_to_uppercase(2, 29) is Ok(_))
+  assert_true(@rmb_uppercase.date_to_uppercase(2, 30) is Err(_))
+  assert_true(@rmb_uppercase.date_to_uppercase(4, 31) is Err(_))
+  assert_true(@rmb_uppercase.date_to_uppercase(13, 1) is Err(_))
+  assert_true(@rmb_uppercase.date_to_uppercase(1, 0) is Err(_))
+  // 有年份按闰年校验
+  assert_true(@rmb_uppercase.date_to_uppercase_in_year(2024, 2, 29) is Ok(_))
+  assert_true(@rmb_uppercase.date_to_uppercase_in_year(2023, 2, 29) is Err(_))
+  assert_true(@rmb_uppercase.date_to_uppercase_in_year(1900, 2, 29) is Err(_))
+  assert_true(@rmb_uppercase.date_to_uppercase_in_year(2000, 2, 29) is Ok(_))
+}
+
+///|
+test "出票日期审计：不规范 warning、不存在 error" {
+  assert_eq(@rmb_uppercase.audit_date("零壹拾月零贰拾日").length(), 0)
+  // 缺防变造前缀：日期存在但不规范
+  let noncompliant = @rmb_uppercase.audit_date(
+    "壹月壹拾伍日",
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  assert_true(has_code(noncompliant, "DATE_FORMAT_NONCOMPLIANT"))
+  assert_eq(severity_of(noncompliant, "DATE_FORMAT_NONCOMPLIANT"), "warning")
+  assert_eq(noncompliant[0].suggestion, "零壹月壹拾伍日")
+  let strict = @rmb_uppercase.audit_date("壹月壹拾伍日")
+  assert_eq(severity_of(strict, "DATE_FORMAT_NONCOMPLIANT"), "error")
+  // 不存在的日期
+  let invalid = @rmb_uppercase.audit_date(
+    "零贰月零叁拾日",
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  assert_true(has_code(invalid, "INVALID_DATE"))
+  assert_eq(severity_of(invalid, "INVALID_DATE"), "error")
+  // 无法解析
+  assert_true(
+    has_code(@rmb_uppercase.audit_date("十月二十日"), "INVALID_DATE"),
+  )
+  assert_true(has_code(@rmb_uppercase.audit_date("2026-12-23"), "INVALID_DATE"))
+}
+
+///|
+test "批量审计：逐行诊断、汇总与失败隔离" {
+  let csv =
+    #|amount,uppercase,date
+    #|1001,人民币壹仟零壹元整,零壹月壹拾伍日
+    #|100.50,人民币壹佰零伍元整,零壹拾月零贰拾日
+    #|
+    #|坏行没有逗号
+    #|1.05,人民币壹元伍分,壹月壹拾伍日
+    #|100,人民币壹佰圆整,壹拾贰月叁拾壹日
+  let report = @rmb_uppercase.audit_csv(
+    csv,
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  assert_eq(report.total, 5)
+  assert_eq(report.passed, 2)
+  assert_eq(report.warning_rows, 1)
+  assert_eq(report.error_rows, 2)
+  assert_true(!report.ok())
+  // 行号为原始行号（表头第 1 行,空行占行号）
+  assert_eq(report.rows[0].row, 2)
+  assert_eq(report.rows[0].status, "pass")
+  assert_eq(report.rows[1].status, "error")
+  assert_true(has_code(report.rows[1].diagnostics, "AMOUNT_MISMATCH"))
+  assert_eq(report.rows[2].row, 5)
+  assert_true(has_code(report.rows[2].diagnostics, "CSV_ROW_FORMAT"))
+  // 坏行之后的行仍被审计（失败隔离）
+  assert_eq(report.rows[3].status, "warning")
+  assert_eq(report.rows[4].status, "pass")
+}
+
+///|
+test "批量审计：文件级错误与空字段" {
+  let empty = @rmb_uppercase.audit_csv("")
+  assert_eq(empty.error_rows, 1)
+  assert_true(has_code(empty.rows[0].diagnostics, "CSV_FORMAT"))
+  let no_column = @rmb_uppercase.audit_csv("foo,bar\n1,2")
+  assert_true(has_code(no_column.rows[0].diagnostics, "CSV_FORMAT"))
+  let empty_field = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n,人民币壹元整\n1,人民币壹元整",
+  )
+  assert_eq(empty_field.total, 2)
+  assert_true(has_code(empty_field.rows[0].diagnostics, "EMPTY_FIELD"))
+  assert_eq(empty_field.rows[1].status, "pass")
+  // 中文表头
+  let chinese_header = @rmb_uppercase.audit_csv(
+    "金额,大写金额,出票日期\n1,人民币壹元整,叁月零伍日",
+  )
+  assert_eq(chinese_header.passed, 1)
+  assert_true(chinese_header.ok())
+}
+
+///|
+test "审计报告：JSON 确定性与文本汇总" {
+  let csv = "amount,uppercase\n100.50,人民币壹佰零伍元整\n1001,人民币壹仟零壹元整"
+  let report = @rmb_uppercase.audit_csv(
+    csv,
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  let json = @rmb_uppercase.report_to_json(report)
+  assert_true(json.contains("\"rule_profile\":\"PBOC_PAYMENT_1997\""))
+  assert_true(json.contains("\"total\":2"))
+  assert_true(json.contains("\"error_rows\":1"))
+  assert_true(json.contains("\"code\":\"AMOUNT_MISMATCH\""))
+  // 同样输入产生逐字节一致的报告
+  let again = @rmb_uppercase.report_to_json(
+    @rmb_uppercase.audit_csv(csv, mode=@rmb_uppercase.AuditMode::Compat),
+  )
+  assert_eq(json, again)
+  let text = @rmb_uppercase.report_to_text(report)
+  assert_true(text.contains("第 2 行"))
+  assert_true(
+    text.contains(
+      "汇总：共 2 行，通过 1 行，警告 0 行，错误 1 行",
+    ),
+  )
+}

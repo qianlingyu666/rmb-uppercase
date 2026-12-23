@@ -6,6 +6,22 @@ import {
 }
 
 // Values
+pub fn amounts_consistent(String, String) -> Bool
+
+pub fn audit_amount(String, String, mode? : AuditMode) -> Array[Diagnostic]
+
+pub fn audit_csv(String, mode? : AuditMode) -> AuditReport
+
+pub fn audit_date(String, mode? : AuditMode) -> Array[Diagnostic]
+
+pub fn audit_date_in_year(Int32, String, mode? : AuditMode) -> Array[Diagnostic]
+
+pub fn audit_ticket(String, String, date_uppercase? : String, mode? : AuditMode) -> Array[Diagnostic]
+
+pub fn date_to_uppercase(Int32, Int32) -> Result[String, String]
+
+pub fn date_to_uppercase_in_year(Int32, Int32, Int32) -> Result[String, String]
+
 pub fn format_grouped(String) -> Result[String, String]
 
 pub fn is_valid(String) -> Bool
@@ -14,7 +30,17 @@ pub fn is_valid_uppercase(String) -> Bool
 
 pub fn normalize(String) -> Result[String, String]
 
+pub fn parse_date_uppercase(String) -> Result[(Int32, Int32), String]
+
+pub fn parse_date_uppercase_in_year(Int32, String) -> Result[(Int32, Int32), String]
+
 pub fn parse_uppercase(String) -> Result[String, String]
+
+pub fn report_to_json(AuditReport) -> String
+
+pub fn report_to_text(AuditReport) -> String
+
+pub let rule_profile : String
 
 pub fn to_uppercase(String) -> Result[String, String]
 
@@ -22,17 +48,64 @@ pub fn to_uppercase_batch(Array[String]) -> Array[Result[String, String]]
 
 pub fn to_uppercase_with_options(String, Options) -> Result[String, String]
 
+pub let tool_version : String
+
 pub fn validate_batch(Array[String]) -> (Int32, (String, String)?)
 
 // Errors
 
 // Types and methods
 #derive(Eq, @debug.Debug)
+pub(all) enum AuditMode {
+  Strict
+  Compat
+}
+
+#derive(@debug.Debug)
+pub struct AuditReport {
+  rows : Array[RowAudit]
+  total : Int32
+  passed : Int32
+  warning_rows : Int32
+  error_rows : Int32
+}
+pub fn AuditReport::ok(Self) -> Bool
+
+#derive(@debug.Debug)
+pub struct Diagnostic {
+  code : String
+  severity : Severity
+  field : String
+  original : String
+  message : String
+  suggestion : String
+  rule : String
+}
+
+#derive(Eq, @debug.Debug)
 pub struct Options {
   omit_zheng : Bool
 }
 pub fn Options::default() -> Self
 pub fn Options::new(omit_zheng? : Bool) -> Self
+
+#derive(@debug.Debug)
+pub struct RowAudit {
+  row : Int32
+  amount : String
+  uppercase : String
+  date_uppercase : String
+  status : String
+  diagnostics : Array[Diagnostic]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Severity {
+  Error
+  Warning
+  Info
+}
+pub fn Severity::to_string(Self) -> String
 
 // Type aliases
 

@@ -436,3 +436,176 @@ test "诊断定位：出票日期与报告输出" {
   assert_true(json.contains("\"position\":4"))
   assert_true(json.contains("\"position\":null"))
 }
+
+///|
+fn rule_id_of(
+  diagnostics : Array[@rmb_uppercase.Diagnostic],
+  code : String,
+) -> String {
+  for d in diagnostics {
+    if d.code == code {
+      return d.rule_id
+    }
+  }
+  ""
+}
+
+///|
+test "诊断规则 ID：每条诊断可按编号回溯依据" {
+  // AMT-01 大小写一致（第十三条）
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount("100.50", "人民币壹佰零伍元整"),
+      "AMOUNT_MISMATCH",
+    ),
+    "AMT-01",
+  )
+  // AMT-02 人民币字样（附一第三条）
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount("1001", "壹仟零壹元整"),
+      "MISSING_RMB_PREFIX",
+    ),
+    "AMT-02",
+  )
+  // AMT-03 字形变体（圆/正/繁体，附一第一、二条）
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount(
+        "100",
+        "人民币壹佰圆整",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "LEGAL_VARIANT_ACCEPTED",
+    ),
+    "AMT-03",
+  )
+  // AMT-04 零/整省略边界（附一第二、四条）
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount(
+        "1.05",
+        "人民币壹元伍分",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "AMOUNT_FORMAT_NONCOMPLIANT",
+    ),
+    "AMT-04",
+  )
+  // AMT-05 禁用简化字（附一第一条）
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount("100", "人民币一百元整"),
+      "INVALID_AMOUNT",
+    ),
+    "AMT-05",
+  )
+  // AMT-06 大写可解析性；INPUT-01 小写输入格式（工具规则）
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount("1", "人民币壹元整整"),
+      "INVALID_AMOUNT",
+    ),
+    "AMT-06",
+  )
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_amount("1.234", "人民币壹元整"),
+      "INVALID_AMOUNT",
+    ),
+    "INPUT-01",
+  )
+  // DATE-01 防变造前缀（附一第四条第（六）项）；DATE-02 日期有效性
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_date(
+        "壹月壹拾伍日",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "DATE_FORMAT_NONCOMPLIANT",
+    ),
+    "DATE-01",
+  )
+  assert_eq(
+    rule_id_of(
+      @rmb_uppercase.audit_date("零贰月零叁拾日"),
+      "INVALID_DATE",
+    ),
+    "DATE-02",
+  )
+  // CSV-01/02/03 批量结构（工具规则，非法规条文）
+  let report = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n坏行\n,人民币壹元整",
+  )
+  assert_eq(rule_id_of(report.rows[0].diagnostics, "CSV_ROW_FORMAT"), "CSV-02")
+  assert_eq(rule_id_of(report.rows[1].diagnostics, "EMPTY_FIELD"), "CSV-03")
+  assert_eq(
+    rule_id_of(@rmb_uppercase.audit_csv("").rows[0].diagnostics, "CSV_FORMAT"),
+    "CSV-01",
+  )
+  // 文本与 JSON 报告都输出规则 ID
+  let text = @rmb_uppercase.report_to_text(report)
+  assert_true(text.contains("规则 CSV-02"))
+  let json = @rmb_uppercase.report_to_json(report)
+  assert_true(json.contains("\"rule_id\":\"CSV-02\""))
+}
+
+///|
+test "校验指纹：SHA-256 标准向量" {
+  assert_eq(
+    @rmb_uppercase.sha256_hex(""),
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  )
+  assert_eq(
+    @rmb_uppercase.sha256_hex("abc"),
+    "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+  )
+  // 中文按 UTF-8 编码（与标准实现对照）
+  assert_eq(
+    @rmb_uppercase.sha256_hex("人民币壹佰元整"),
+    "8fc968ec150a9eb4a65288e5b5de2e7a7d9aa848e26fc2b0d2ced4dcc9c1dd15",
+  )
+  // 跨块长输入
+  let mut long = ""
+  for _ in 0..<100 {
+    long = long + "a"
+  }
+  assert_eq(
+    @rmb_uppercase.sha256_hex(long),
+    "2816597888e4a0d3a36b82b83316ab32680eb8f00f8cd3b904d681246d285a0e",
+  )
+}
+
+///|
+test "校验指纹：同输入一致、改一字或换模式即变化" {
+  let csv = "amount,uppercase\n1001,人民币壹仟零壹元整"
+  let report = @rmb_uppercase.audit_csv(
+    csv,
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  let again = @rmb_uppercase.audit_csv(
+    csv,
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  assert_eq(report.fingerprint, again.fingerprint)
+  assert_eq(report.fingerprint.length(), 64)
+  assert_eq(report.mode, "compat")
+  // 输入改一字（金额 1001 -> 1002）指纹变化
+  let changed = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n1002,人民币壹仟零壹元整",
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  assert_true(changed.fingerprint != report.fingerprint)
+  // 同输入换审计模式指纹也变化
+  let strict = @rmb_uppercase.audit_csv(csv)
+  assert_true(strict.fingerprint != report.fingerprint)
+  assert_eq(strict.mode, "strict")
+  // 文本与 JSON 报告都带指纹
+  assert_true(
+    @rmb_uppercase.report_to_text(report).contains(report.fingerprint),
+  )
+  let json = @rmb_uppercase.report_to_json(report)
+  assert_true(json.contains("\"fingerprint_algorithm\":\"SHA-256\""))
+  assert_true(json.contains("\"fingerprint\":\"\{report.fingerprint}\""))
+  assert_true(json.contains("\"mode\":\"compat\""))
+}

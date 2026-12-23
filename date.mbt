@@ -207,6 +207,7 @@ pub fn audit_date_in_year(
     diagnostics.push(
       diagnostic(
         "INVALID_DATE",
+        "DATE-01",
         Error,
         "date_uppercase",
         text,
@@ -229,6 +230,7 @@ pub fn audit_date_in_year(
     diagnostics.push(
       diagnostic(
         "INVALID_DATE",
+        "DATE-01",
         Error,
         "date_uppercase",
         text,
@@ -242,12 +244,13 @@ pub fn audit_date_in_year(
     diagnostics.push(
       diagnostic(
         "INVALID_DATE",
+        "DATE-02",
         Error,
         "date_uppercase",
         text,
         "出票日期不存在：\{month}月\{day}日",
         "",
-        "日期须为真实存在的日历日期",
+        "日历规则 DATE-02（非法规条文）：日期须为真实存在的日历日期",
       ),
     )
   } else {
@@ -258,6 +261,7 @@ pub fn audit_date_in_year(
     diagnostics.push(
       diagnostic(
         "DATE_FORMAT_NONCOMPLIANT",
+        "DATE-01",
         if mode == Strict {
           Error
         } else {

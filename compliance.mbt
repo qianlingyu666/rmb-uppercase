@@ -49,8 +49,10 @@ pub(all) enum AuditMode {
 
 ///|
 /// 一条结构化诊断。code 为稳定错误代码，可供程序判断；
+/// rule_id 为命中的审计规则编号（AMT-/DATE-/CSV-/INPUT-，
+/// 规则矩阵见 RULES.md，可按编号回溯判定依据）；
 /// suggestion 为推荐规范写法（不自动改原始数据）；
-/// rule 为判断依据的法规条款。
+/// rule 为判断依据的法规条款（工具规则会注明非法规条文）。
 /// position 为出错位置在 original 中的字符下标（从 1 开始，
 /// 中文按字符计、不是字节数；缺字类问题指向应插入的位置）；
 /// 无法定位到具体字符时（如整行金额不一致）为 -1，
@@ -58,6 +60,7 @@ pub(all) enum AuditMode {
 #derive(Debug)
 pub struct Diagnostic {
   code : String
+  rule_id : String
   severity : Severity
   field : String
   original : String
@@ -70,6 +73,7 @@ pub struct Diagnostic {
 ///|
 fn diagnostic(
   code : String,
+  rule_id : String,
   severity : Severity,
   field : String,
   original : String,
@@ -78,7 +82,17 @@ fn diagnostic(
   rule : String,
   position~ : Int32 = -1,
 ) -> Diagnostic {
-  { code, severity, field, original, position, message, suggestion, rule, }
+  {
+    code,
+    rule_id,
+    severity,
+    field,
+    original,
+    position,
+    message,
+    suggestion,
+    rule,
+  }
 }
 
 ///|
@@ -351,12 +365,13 @@ pub fn audit_amount(
       diagnostics.push(
         diagnostic(
           "INVALID_AMOUNT",
+          "INPUT-01",
           Error,
           "amount",
           amount,
           "小写金额不合法：\{message}",
           "",
-          "金额须为十进制字符串，小数最多 2 位",
+          "工具输入规则 INPUT-01（非法规条文）：金额须为十进制字符串，小数最多 2 位",
           position~,
         ),
       )
@@ -373,6 +388,7 @@ pub fn audit_amount(
     diagnostics.push(
       diagnostic(
         "INVALID_AMOUNT",
+        "AMT-01",
         Error,
         "uppercase_amount",
         uppercase,
@@ -390,6 +406,7 @@ pub fn audit_amount(
       diagnostics.push(
         diagnostic(
           "INVALID_AMOUNT",
+          "AMT-05",
           Error,
           "uppercase_amount",
           uppercase,
@@ -415,6 +432,7 @@ pub fn audit_amount(
     diagnostics.push(
       diagnostic(
         "AMOUNT_FORMAT_NONCOMPLIANT",
+        "AMT-02",
         if mode == Strict {
           Error
         } else {
@@ -438,6 +456,7 @@ pub fn audit_amount(
     diagnostics.push(
       diagnostic(
         "MISSING_RMB_PREFIX",
+        "AMT-02",
         if mode == Strict {
           Error
         } else {
@@ -463,6 +482,7 @@ pub fn audit_amount(
         diagnostics.push(
           diagnostic(
             "AMOUNT_FORMAT_NONCOMPLIANT",
+            "AMT-03",
             Error,
             "uppercase_amount",
             uppercase,
@@ -478,6 +498,7 @@ pub fn audit_amount(
         diagnostics.push(
           diagnostic(
             "LEGAL_VARIANT_ACCEPTED",
+            "AMT-03",
             Info,
             "uppercase_amount",
             uppercase,
@@ -501,6 +522,7 @@ pub fn audit_amount(
         diagnostics.push(
           diagnostic(
             "AMOUNT_FORMAT_NONCOMPLIANT",
+            "AMT-04",
             Error,
             "uppercase_amount",
             uppercase,
@@ -519,6 +541,7 @@ pub fn audit_amount(
         diagnostics.push(
           diagnostic(
             "LEGAL_VARIANT_ACCEPTED",
+            "AMT-04",
             Info,
             "uppercase_amount",
             uppercase,
@@ -549,6 +572,7 @@ pub fn audit_amount(
       diagnostics.push(
         diagnostic(
           "INVALID_AMOUNT",
+          "AMT-06",
           Error,
           "uppercase_amount",
           uppercase,
@@ -566,6 +590,7 @@ pub fn audit_amount(
         diagnostics.push(
           diagnostic(
             "AMOUNT_MISMATCH",
+            "AMT-01",
             Error,
             "uppercase_amount",
             uppercase,
@@ -578,6 +603,7 @@ pub fn audit_amount(
         diagnostics.push(
           diagnostic(
             "AMOUNT_FORMAT_NONCOMPLIANT",
+            "AMT-04",
             if mode == Strict {
               Error
             } else {

@@ -16,6 +16,8 @@ pub fn audit_date(String, mode? : AuditMode) -> Array[Diagnostic]
 
 pub fn audit_date_in_year(Int32, String, mode? : AuditMode) -> Array[Diagnostic]
 
+pub fn audit_fingerprint(String, mode? : AuditMode) -> String
+
 pub fn audit_ticket(String, String, date_uppercase? : String, mode? : AuditMode) -> Array[Diagnostic]
 
 pub fn date_to_uppercase(Int32, Int32) -> Result[String, String]
@@ -42,6 +44,8 @@ pub fn report_to_text(AuditReport) -> String
 
 pub let rule_profile : String
 
+pub fn sha256_hex(String) -> String
+
 pub fn to_uppercase(String) -> Result[String, String]
 
 pub fn to_uppercase_batch(Array[String]) -> Array[Result[String, String]]
@@ -60,9 +64,12 @@ pub(all) enum AuditMode {
   Strict
   Compat
 }
+pub fn AuditMode::to_string(Self) -> String
 
 #derive(@debug.Debug)
 pub struct AuditReport {
+  mode : String
+  fingerprint : String
   rows : Array[RowAudit]
   total : Int32
   passed : Int32
@@ -74,6 +81,7 @@ pub fn AuditReport::ok(Self) -> Bool
 #derive(@debug.Debug)
 pub struct Diagnostic {
   code : String
+  rule_id : String
   severity : Severity
   field : String
   original : String

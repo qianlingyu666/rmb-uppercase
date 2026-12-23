@@ -33,8 +33,15 @@ pub struct RowAudit {
 ///|
 /// 整批审计报告。passed/warning_rows/error_rows 按行互斥计数，
 /// 三者之和等于 total。
+/// mode 为审计模式标识（strict/compat）；
+/// fingerprint 为跨字段校验指纹（SHA-256，见 fingerprint.mbt），
+/// 对输入 CSV 原文 + 审计模式 + 规则集计算，
+/// 用于对账留痕与二次抽检时核对报告与输入是否对应；
+/// 它不是数字签名，不证明来源身份。
 #derive(Debug)
 pub struct AuditReport {
+  mode : String
+  fingerprint : String
   rows : Array[RowAudit]
   total : Int32
   passed : Int32
@@ -105,16 +112,25 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
       diagnostics: [
         diagnostic(
           "CSV_FORMAT",
+          "CSV-01",
           Error,
           "csv",
           "",
           "CSV 内容为空，缺少表头",
           "amount,uppercase,date",
-          "CSV 首行须为表头：amount,uppercase[,date]",
+          "工具规则 CSV-01（非法规条文）：CSV 首行须为表头 amount,uppercase[,date]",
         ),
       ],
     })
-    return { rows, total: 0, passed: 0, warning_rows: 0, error_rows: 1, }
+    return {
+      mode: mode.to_string(),
+      fingerprint: audit_fingerprint(content, mode~),
+      rows,
+      total: 0,
+      passed: 0,
+      warning_rows: 0,
+      error_rows: 1,
+    }
   }
   let header = split_csv_line(lines[header_index])
   let amount_col = column_index(header, ["amount", "金额", "小写金额"])
@@ -130,16 +146,25 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
       diagnostics: [
         diagnostic(
           "CSV_FORMAT",
+          "CSV-01",
           Error,
           "csv",
           lines[header_index],
           "CSV 表头缺少 amount 或 uppercase 列",
           "amount,uppercase,date",
-          "CSV 首行须为表头：amount,uppercase[,date]",
+          "工具规则 CSV-01（非法规条文）：CSV 首行须为表头 amount,uppercase[,date]",
         ),
       ],
     })
-    return { rows, total: 0, passed: 0, warning_rows: 0, error_rows: 1, }
+    return {
+      mode: mode.to_string(),
+      fingerprint: audit_fingerprint(content, mode~),
+      rows,
+      total: 0,
+      passed: 0,
+      warning_rows: 0,
+      error_rows: 1,
+    }
   }
   let mut total = 0
   let mut passed = 0
@@ -160,12 +185,13 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
       diagnostics.push(
         diagnostic(
           "CSV_ROW_FORMAT",
+          "CSV-02",
           Error,
           "csv",
           line,
           "本行字段数 \{fields.length()} 与表头列数 \{header.length()} 不一致",
           "",
-          "每行字段数须与表头一致；金额不写千分位逗号",
+          "工具规则 CSV-02（非法规条文）：每行字段数须与表头一致；金额不写千分位逗号",
         ),
       )
     } else {
@@ -178,6 +204,7 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
         diagnostics.push(
           diagnostic(
             "EMPTY_FIELD",
+            "CSV-03",
             Error,
             if amount.length() == 0 {
               "amount"
@@ -187,7 +214,7 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
             line,
             "必填字段为空",
             "",
-            "amount 与 uppercase 为必填字段",
+            "工具规则 CSV-03（非法规条文）：amount 与 uppercase 为必填字段",
           ),
         )
       } else {
@@ -211,7 +238,15 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
       diagnostics,
     })
   }
-  { rows, total, passed, warning_rows, error_rows, }
+  {
+    mode: mode.to_string(),
+    fingerprint: audit_fingerprint(content, mode~),
+    rows,
+    total,
+    passed,
+    warning_rows,
+    error_rows,
+  }
 }
 
 ///|
@@ -225,8 +260,9 @@ pub fn AuditReport::ok(self : AuditReport) -> Bool {
 pub fn report_to_text(report : AuditReport) -> String {
   let buf = StringBuilder()
   buf.write_string(
-    "票据金额与出票日期批量审计报告（规则集 \{rule_profile}，工具版本 \{tool_version}）\n",
+    "票据金额与出票日期批量审计报告（规则集 \{rule_profile}，模式 \{report.mode}，工具版本 \{tool_version}）\n",
   )
+  buf.write_string("校验指纹（SHA-256）：\{report.fingerprint}\n")
   for row in report.rows {
     if row.diagnostics.length() == 0 {
       buf.write_string("第 \{row.row} 行：通过\n")
@@ -238,7 +274,7 @@ pub fn report_to_text(report : AuditReport) -> String {
         ""
       }
       buf.write_string(
-        "第 \{row.row} 行 [\{d.severity.to_string()}] \{d.code}（\{d.field}\{position_text}）：\{d.message}",
+        "第 \{row.row} 行 [\{d.severity.to_string()}] \{d.code}（规则 \{d.rule_id}，\{d.field}\{position_text}）：\{d.message}",
       )
       if d.suggestion.length() > 0 {
         buf.write_string("；建议规范写法：\{d.suggestion}")
@@ -285,6 +321,12 @@ pub fn report_to_json(report : AuditReport) -> String {
   buf.write_string(tool_version)
   buf.write_string("\",\"rule_profile\":\"")
   buf.write_string(rule_profile)
+  buf.write_string("\",\"mode\":\"")
+  buf.write_string(report.mode)
+  buf.write_string(
+    "\",\"fingerprint_algorithm\":\"SHA-256\",\"fingerprint\":\"",
+  )
+  buf.write_string(report.fingerprint)
   buf.write_string(
     "\",\"summary\":{\"total\":\{report.total},\"passed\":\{report.passed},\"warning_rows\":\{report.warning_rows},\"error_rows\":\{report.error_rows}},\"rows\":[",
   )
@@ -301,7 +343,7 @@ pub fn report_to_json(report : AuditReport) -> String {
       }
       let position_json = if d.position > 0 { "\{d.position}" } else { "null" }
       buf.write_string(
-        "{\"code\":\"\{d.code}\",\"severity\":\"\{d.severity.to_string()}\",\"field\":\"\{d.field}\",\"original\":\"\{json_escape(d.original)}\",\"position\":\{position_json},\"message\":\"\{json_escape(d.message)}\",\"suggestion\":\"\{json_escape(d.suggestion)}\",\"rule\":\"\{json_escape(d.rule)}\"}",
+        "{\"code\":\"\{d.code}\",\"rule_id\":\"\{d.rule_id}\",\"severity\":\"\{d.severity.to_string()}\",\"field\":\"\{d.field}\",\"original\":\"\{json_escape(d.original)}\",\"position\":\{position_json},\"message\":\"\{json_escape(d.message)}\",\"suggestion\":\"\{json_escape(d.suggestion)}\",\"rule\":\"\{json_escape(d.rule)}\"}",
       )
     }
     buf.write_string("]}")

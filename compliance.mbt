@@ -387,7 +387,8 @@ fn legal_variants(amount : String, canonical : String) -> Array[String] {
 /// 解析大写金额主体（已去掉「人民币」前缀、已归一化变体字形）。
 /// 为给出数值层判断，额外容忍几种写法偏差（偏差本身会在
 /// 合规检查中被标为不合规）：连续零合并、元后零接角位
-/// （如壹拾万元零伍角）、元X分省略角位零（如壹元伍分）。
+/// （如壹拾万元零伍角）、元X分省略角位零（如壹元伍分）、
+/// 有分多写「整」（如玖佰元零伍分整）。
 fn parse_uppercase_body(body : String) -> Result[Int64, String] {
   let chars = body.to_array()
   let buf = StringBuilder()
@@ -408,6 +409,10 @@ fn parse_uppercase_body(body : String) -> Result[Int64, String] {
     prev_was_zero = c == '零'
   }
   let mut text = buf.to_string()
+  // 有分不写整（附一第二项）：分后多写的「整」先去掉再解析数值
+  if text.has_suffix("分整") {
+    text = text[:text.length() - 1].to_owned()
+  }
   let text_chars = text.to_array()
   // 壹元伍分 -> 壹元零伍分 后再解析
   if text_chars.length() >= 3 &&

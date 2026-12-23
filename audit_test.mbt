@@ -178,6 +178,83 @@ test "审计：零省略边界按附一第四项数位条件判定" {
 }
 
 ///|
+test "审计：对抗边界案例（独立设计样本逐条核对）" {
+  // 合法：规范形式或合法变体，兼容模式无 warning/error
+  let legal = [
+    ("100000000", "人民币壹亿元整"),
+    ("100000001", "人民币壹亿零壹元整"),
+    ("100010000", "人民币壹亿零壹万元整"),
+    ("100000000.01", "人民币壹亿元零壹分"),
+    ("100100", "人民币壹拾万零壹佰元整"),
+    ("60007.80", "人民币陆万零柒元捌角"),
+    ("2030.45", "人民币贰仟零叁拾元零肆角伍分"),
+    ("2030.45", "人民币贰仟零叁拾元肆角伍分"),
+    ("305000.78", "人民币叁拾万伍仟元零柒角捌分"),
+    ("305000.78", "人民币叁拾万零伍仟元柒角捌分"),
+    ("246.09", "人民币贰佰肆拾陆元零玖分"),
+    ("900", "人民币玖佰元正"),
+    ("2000", "人民币貳仟圓整"),
+  ]
+  for pair in legal {
+    let (amount, uppercase) = pair
+    let diagnostics = @rmb_uppercase.audit_amount(
+      amount,
+      uppercase,
+      mode=@rmb_uppercase.AuditMode::Compat,
+    )
+    assert_true(
+      diagnostics.all(fn(d) { d.severity.to_string() == "info" }),
+      msg="合法写法不应报 warning/error：\{amount} \{uppercase}",
+    )
+  }
+  // 不合规但数值可解析：兼容 warning、严格 error
+  let noncompliant = [
+    ("100000000.01", "人民币壹亿元壹分"),
+    ("100100", "人民币壹拾万壹佰元整"),
+    ("246.09", "人民币贰佰肆拾陆元玖分"),
+    ("900", "人民币玖佰元"),
+    ("900.05", "人民币玖佰元零伍分整"),
+  ]
+  for pair in noncompliant {
+    let (amount, uppercase) = pair
+    let compat = @rmb_uppercase.audit_amount(
+      amount,
+      uppercase,
+      mode=@rmb_uppercase.AuditMode::Compat,
+    )
+    assert_eq(
+      severity_of(compat, "AMOUNT_FORMAT_NONCOMPLIANT"),
+      "warning",
+      msg="不合规写法兼容模式为 warning：\{amount} \{uppercase}",
+    )
+    let strict = @rmb_uppercase.audit_amount(amount, uppercase)
+    assert_eq(
+      severity_of(strict, "AMOUNT_FORMAT_NONCOMPLIANT"),
+      "error",
+      msg="不合规写法严格模式为 error：\{amount} \{uppercase}",
+    )
+  }
+  // 禁用简化字：两种模式都 error
+  for
+    pair in [
+      ("10.50", "人民币壹拾元伍毛"),
+      ("120", "人民币一百二十元整"),
+    ] {
+    let (amount, uppercase) = pair
+    let diagnostics = @rmb_uppercase.audit_amount(
+      amount,
+      uppercase,
+      mode=@rmb_uppercase.AuditMode::Compat,
+    )
+    assert_eq(
+      severity_of(diagnostics, "INVALID_AMOUNT"),
+      "error",
+      msg="禁用简化字应 error：\{uppercase}",
+    )
+  }
+}
+
+///|
 test "审计：数值正确但写法不合规为 warning" {
   // 角位为零、分位非零时元后必须写零（附一第四项第（四）目）
   let missing_zero = @rmb_uppercase.audit_amount(

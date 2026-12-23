@@ -5,6 +5,15 @@
 
 ## 未发布
 
+- 诊断规则 ID：每条诊断新增 `rule_id` 字段（AMT-01..06 / DATE-01..02 /
+  CSV-01..03 / INPUT-01），文本与 JSON 报告均输出；RULES.md 规则矩阵
+  每行标注规则 ID 与法规出处，工具规则注明非法规条文
+- 跨字段校验指纹：批量审计报告（文本与 JSON）带 SHA-256 指纹
+  （`fingerprint.mbt` 自实现，标准向量验证），对输入 CSV 原文 +
+  审计模式 + 规则集计算，同输入一致、改一字即变；报告新增
+  `mode` 与 `fingerprint` 字段。指纹为留痕校验用，不是数字签名
+- 新增 3 组测试（规则 ID、SHA-256 向量、指纹一致性，共 33 组）
+
 - 竞品对照实测文档 `docs/COMPETITOR.md`：同一批样本实际运行
   dongxuan2012/cnnum@0.4.0 与本项目逐项对照（复现脚本
   `docs/cnnum-compare-main.mbt.txt`，cnnum 不进入本项目依赖）

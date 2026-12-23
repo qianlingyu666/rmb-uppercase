@@ -609,3 +609,135 @@ test "校验指纹：同输入一致、改一字或换模式即变化" {
   assert_true(json.contains("\"fingerprint\":\"\{report.fingerprint}\""))
   assert_true(json.contains("\"mode\":\"compat\""))
 }
+
+///|
+test "反模式 PAT-01：重复行 info 提示，不判错" {
+  let csv =
+    #|amount,uppercase,date
+    #|1001,人民币壹仟零壹元整,零壹月壹拾伍日
+    #|100,人民币壹佰元整,叁月零伍日
+    #|1001,人民币壹仟零壹元整,零壹月壹拾伍日
+    #|1001,人民币壹仟零壹元整,零壹拾月零贰拾日
+  let report = @rmb_uppercase.audit_csv(csv)
+  // 第 4 行与第 2 行完全相同 -> info；第 5 行日期不同不算重复
+  assert_true(has_code(report.rows[2].diagnostics, "DUPLICATE_ROW"))
+  assert_eq(severity_of(report.rows[2].diagnostics, "DUPLICATE_ROW"), "info")
+  assert_true(report.rows[2].diagnostics[0].message.contains("第 2 行"))
+  assert_true(!has_code(report.rows[3].diagnostics, "DUPLICATE_ROW"))
+  assert_true(!has_code(report.rows[0].diagnostics, "DUPLICATE_ROW"))
+  // info 不影响行状态、汇总与 ok（退出码）
+  assert_eq(report.rows[2].status, "pass")
+  assert_eq(report.passed, 4)
+  assert_eq(report.error_rows, 0)
+  assert_true(report.ok())
+  assert_eq(report.info_count, 1)
+  assert_true(
+    @rmb_uppercase.report_to_json(report).contains("\"info_count\":1"),
+  )
+  // 单行相同金额不报
+  let single = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n1001,人民币壹仟零壹元整",
+  )
+  assert_eq(single.info_count, 0)
+}
+
+///|
+test "反模式 PAT-02：整百金额异常集中（保守阈值）" {
+  let csv =
+    #|amount,uppercase
+    #|100,人民币壹佰元整
+    #|200,人民币贰佰元整
+    #|300,人民币叁佰元整
+    #|400,人民币肆佰元整
+    #|500,人民币伍佰元整
+    #|600,人民币陆佰元整
+    #|700,人民币柒佰元整
+    #|800,人民币捌佰元整
+    #|1.05,人民币壹元零伍分
+    #|2.50,人民币贰元伍角整
+  let report = @rmb_uppercase.audit_csv(csv)
+  // 10 行中 8 行整百（80%）-> 整批一条 info，不判错
+  assert_eq(report.batch_diagnostics.length(), 1)
+  assert_eq(report.batch_diagnostics[0].code, "ROUND_AMOUNT_CONCENTRATION")
+  assert_eq(report.batch_diagnostics[0].rule_id, "PAT-02")
+  assert_eq(report.batch_diagnostics[0].severity.to_string(), "info")
+  assert_true(report.ok())
+  assert_eq(report.passed, 10)
+  assert_true(@rmb_uppercase.report_to_text(report).contains("整批 [info]"))
+  assert_true(
+    @rmb_uppercase.report_to_json(report).contains(
+      "\"batch_diagnostics\":[{\"code\":\"ROUND_AMOUNT_CONCENTRATION\"",
+    ),
+  )
+  // 反例：9 行全整百，样本太少不报
+  let small =
+    #|amount,uppercase
+    #|100,人民币壹佰元整
+    #|200,人民币贰佰元整
+    #|300,人民币叁佰元整
+    #|400,人民币肆佰元整
+    #|500,人民币伍佰元整
+    #|600,人民币陆佰元整
+    #|700,人民币柒佰元整
+    #|800,人民币捌佰元整
+    #|900,人民币玖佰元整
+  assert_eq(@rmb_uppercase.audit_csv(small).batch_diagnostics.length(), 0)
+  // 反例：10 行中 7 行整百（70% < 80%）不报
+  let mixed =
+    #|amount,uppercase
+    #|100,人民币壹佰元整
+    #|200,人民币贰佰元整
+    #|300,人民币叁佰元整
+    #|400,人民币肆佰元整
+    #|500,人民币伍佰元整
+    #|600,人民币陆佰元整
+    #|700,人民币柒佰元整
+    #|1.05,人民币壹元零伍分
+    #|2.50,人民币贰元伍角整
+    #|3.33,人民币叁元叁角叁分
+  assert_eq(@rmb_uppercase.audit_csv(mixed).batch_diagnostics.length(), 0)
+}
+
+///|
+test "反模式 PAT-03：单位错位与月日互换嫌疑" {
+  // 大写为小写 10 倍
+  let shift = @rmb_uppercase.audit_amount("100", "人民币壹仟元整")
+  assert_true(has_code(shift, "AMOUNT_MISMATCH"))
+  assert_true(has_code(shift, "SUSPECTED_UNIT_SHIFT"))
+  assert_eq(severity_of(shift, "SUSPECTED_UNIT_SHIFT"), "info")
+  // 小写为大写 100 倍
+  let shift2 = @rmb_uppercase.audit_amount("10000", "人民币壹佰元整")
+  assert_true(has_code(shift2, "SUSPECTED_UNIT_SHIFT"))
+  // 反例：非整倍数不一致不报错位
+  let plain = @rmb_uppercase.audit_amount(
+    "100.50", "人民币壹佰零伍元整",
+  )
+  assert_true(has_code(plain, "AMOUNT_MISMATCH"))
+  assert_true(!has_code(plain, "SUSPECTED_UNIT_SHIFT"))
+  // 反例：一方为零不判断倍数
+  let zero = @rmb_uppercase.audit_amount("0", "人民币壹佰元整")
+  assert_true(!has_code(zero, "SUSPECTED_UNIT_SHIFT"))
+  // 月日互换：23月5日 -> 疑似 5月23日
+  let swap = @rmb_uppercase.audit_date("零贰拾叁月零伍日")
+  assert_true(has_code(swap, "INVALID_DATE"))
+  assert_true(has_code(swap, "SUSPECTED_MONTH_DAY_SWAP"))
+  assert_eq(severity_of(swap, "SUSPECTED_MONTH_DAY_SWAP"), "info")
+  for d in swap {
+    if d.code == "SUSPECTED_MONTH_DAY_SWAP" {
+      assert_eq(d.suggestion, "伍月贰拾叁日")
+    }
+  }
+  // 反例：正常日期、月日都 >12 时不报互换
+  assert_true(
+    !has_code(
+      @rmb_uppercase.audit_date("零壹拾月零贰拾日"),
+      "SUSPECTED_MONTH_DAY_SWAP",
+    ),
+  )
+  assert_true(
+    !has_code(
+      @rmb_uppercase.audit_date("壹拾叁月壹拾叁日"),
+      "SUSPECTED_MONTH_DAY_SWAP",
+    ),
+  )
+}

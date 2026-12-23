@@ -599,6 +599,11 @@ pub fn audit_amount(
             "《支付结算办法》第十三条：中文大写金额与阿拉伯数字必须一致",
           ),
         )
+        // 反模式提示：恰好相差 10/100/1000 倍疑似单位错位（info，不判错）
+        match suspected_unit_shift(amount_cents, uppercase_cents, uppercase) {
+          Some(hint) => diagnostics.push(hint)
+          None => ()
+        }
       } else {
         diagnostics.push(
           diagnostic(

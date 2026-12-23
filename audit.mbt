@@ -33,6 +33,10 @@ pub struct RowAudit {
 ///|
 /// 整批审计报告。passed/warning_rows/error_rows 按行互斥计数，
 /// 三者之和等于 total。
+/// batch_diagnostics 为整批层面的诊断（如 PAT-02 整百集中，
+/// info 初筛提示）；info_count 为全部 info 诊断条数
+/// （逐行 + 整批，含合法变体与反模式提示），单独计数，
+/// 不并入通过/警告/错误行汇总，也不影响退出码；
 /// mode 为审计模式标识（strict/compat）；
 /// fingerprint 为跨字段校验指纹（SHA-256，见 fingerprint.mbt），
 /// 对输入 CSV 原文 + 审计模式 + 规则集计算，
@@ -43,6 +47,8 @@ pub struct AuditReport {
   mode : String
   fingerprint : String
   rows : Array[RowAudit]
+  batch_diagnostics : Array[Diagnostic]
+  info_count : Int32
   total : Int32
   passed : Int32
   warning_rows : Int32
@@ -126,6 +132,8 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
       mode: mode.to_string(),
       fingerprint: audit_fingerprint(content, mode~),
       rows,
+      batch_diagnostics: [],
+      info_count: 0,
       total: 0,
       passed: 0,
       warning_rows: 0,
@@ -160,6 +168,8 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
       mode: mode.to_string(),
       fingerprint: audit_fingerprint(content, mode~),
       rows,
+      batch_diagnostics: [],
+      info_count: 0,
       total: 0,
       passed: 0,
       warning_rows: 0,
@@ -238,10 +248,13 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
       diagnostics,
     })
   }
+  let batch_diagnostics = apply_batch_patterns(rows)
   {
     mode: mode.to_string(),
     fingerprint: audit_fingerprint(content, mode~),
     rows,
+    batch_diagnostics,
+    info_count: count_info(rows, batch_diagnostics),
     total,
     passed,
     warning_rows,
@@ -282,8 +295,13 @@ pub fn report_to_text(report : AuditReport) -> String {
       buf.write_string("；依据：\{d.rule}\n")
     }
   }
+  for d in report.batch_diagnostics {
+    buf.write_string(
+      "整批 [\{d.severity.to_string()}] \{d.code}（规则 \{d.rule_id}，\{d.field}）：\{d.message}；依据：\{d.rule}\n",
+    )
+  }
   buf.write_string(
-    "汇总：共 \{report.total} 行，通过 \{report.passed} 行，警告 \{report.warning_rows} 行，错误 \{report.error_rows} 行\n",
+    "汇总：共 \{report.total} 行，通过 \{report.passed} 行，警告 \{report.warning_rows} 行，错误 \{report.error_rows} 行，info 提示 \{report.info_count} 条\n",
   )
   buf.to_string()
 }
@@ -313,6 +331,12 @@ fn json_escape(text : String) -> String {
 }
 
 ///|
+fn diagnostic_to_json(d : Diagnostic) -> String {
+  let position_json = if d.position > 0 { "\{d.position}" } else { "null" }
+  "{\"code\":\"\{d.code}\",\"rule_id\":\"\{d.rule_id}\",\"severity\":\"\{d.severity.to_string()}\",\"field\":\"\{d.field}\",\"original\":\"\{json_escape(d.original)}\",\"position\":\{position_json},\"message\":\"\{json_escape(d.message)}\",\"suggestion\":\"\{json_escape(d.suggestion)}\",\"rule\":\"\{json_escape(d.rule)}\"}"
+}
+
+///|
 /// 机器可读 JSON 报告。字段顺序固定、输出确定性：
 /// 同样的输入与规则集产生逐字节一致的报告，便于复核与 diff。
 pub fn report_to_json(report : AuditReport) -> String {
@@ -328,7 +352,7 @@ pub fn report_to_json(report : AuditReport) -> String {
   )
   buf.write_string(report.fingerprint)
   buf.write_string(
-    "\",\"summary\":{\"total\":\{report.total},\"passed\":\{report.passed},\"warning_rows\":\{report.warning_rows},\"error_rows\":\{report.error_rows}},\"rows\":[",
+    "\",\"summary\":{\"total\":\{report.total},\"passed\":\{report.passed},\"warning_rows\":\{report.warning_rows},\"error_rows\":\{report.error_rows},\"info_count\":\{report.info_count}},\"rows\":[",
   )
   for i, row in report.rows {
     if i > 0 {
@@ -341,12 +365,16 @@ pub fn report_to_json(report : AuditReport) -> String {
       if j > 0 {
         buf.write_string(",")
       }
-      let position_json = if d.position > 0 { "\{d.position}" } else { "null" }
-      buf.write_string(
-        "{\"code\":\"\{d.code}\",\"rule_id\":\"\{d.rule_id}\",\"severity\":\"\{d.severity.to_string()}\",\"field\":\"\{d.field}\",\"original\":\"\{json_escape(d.original)}\",\"position\":\{position_json},\"message\":\"\{json_escape(d.message)}\",\"suggestion\":\"\{json_escape(d.suggestion)}\",\"rule\":\"\{json_escape(d.rule)}\"}",
-      )
+      buf.write_string(diagnostic_to_json(d))
     }
     buf.write_string("]}")
+  }
+  buf.write_string("],\"batch_diagnostics\":[")
+  for j, d in report.batch_diagnostics {
+    if j > 0 {
+      buf.write_string(",")
+    }
+    buf.write_string(diagnostic_to_json(d))
   }
   buf.write_string("]}")
   buf.to_string()

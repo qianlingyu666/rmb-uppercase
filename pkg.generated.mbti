@@ -71,6 +71,8 @@ pub struct AuditReport {
   mode : String
   fingerprint : String
   rows : Array[RowAudit]
+  batch_diagnostics : Array[Diagnostic]
+  info_count : Int32
   total : Int32
   passed : Int32
   warning_rows : Int32

@@ -240,6 +240,29 @@ pub fn audit_date_in_year(
         position=if bad < 0 { -1 } else { leading_blank_count(text) + bad },
       ),
     )
+    // 反模式提示：月>12 而月日互换后合法，疑似月日互换（info，不判错）
+    if month >= 13 &&
+      month <= 31 &&
+      day >= 1 &&
+      day <= 12 &&
+      valid_date(year, day, month) {
+      let swapped = match date_to_uppercase_in_year(year, day, month) {
+        Ok(value) => value
+        Err(_) => ""
+      }
+      diagnostics.push(
+        diagnostic(
+          "SUSPECTED_MONTH_DAY_SWAP",
+          "PAT-03",
+          Info,
+          "date_uppercase",
+          text,
+          "出票日期月为 \{month}、日为 \{day}，疑似月日互换；如互换应为 \{day}月\{month}日，请人工核对",
+          swapped,
+          "工具规则 PAT-03（非法规条文）：反模式初筛提示，不判错，需人工判断",
+        ),
+      )
+    }
   } else if !valid_date(year, month, day) {
     diagnostics.push(
       diagnostic(

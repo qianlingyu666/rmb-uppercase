@@ -5,6 +5,9 @@
 
 ## 未发布
 
+- 竞品对照实测文档 `docs/COMPETITOR.md`：同一批样本实际运行
+  dongxuan2012/cnnum@0.4.0 与本项目逐项对照（复现脚本
+  `docs/cnnum-compare-main.mbt.txt`，cnnum 不进入本项目依赖）
 - 诊断定位到字符：`Diagnostic` 新增 `position` 字段（从 1 开始、
   中文按字计，无法定位为 -1 / JSON `null`），文本与 JSON 报告
   均输出位置；新增 2 组定位测试（共 30 组）

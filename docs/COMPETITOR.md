@@ -16,7 +16,7 @@ mkdir cnnum-compare && cd cnnum-compare
 # moon.mod: name = "compare/cnnum_compare"，preferred_target = "wasm-gc"
 moon add dongxuan2012/cnnum@0.4.0
 # cmd/main/moon.pkg 导入 "dongxuan2012/cnnum"，main.mbt 见
-# 本仓库 docs/cnnum-compare-main.mbt.txt（38 个样本，逐个 try/catch 打印）
+# 本仓库 docs/cnnum-compare-main.mbt.txt（43 个样本，逐个 try/catch 打印）
 moon run cmd/main
 ```
 
@@ -61,7 +61,11 @@ cnnum `parse_money` 返回整数分。实测：
 | 壹佰圆整（variants=true） | 10000 | variants 开关确实存在 |
 | 壹佰元正（variants=true） | 10000 | |
 | 壹萬元整（variants=true） | 1000000 | 繁体可接受 |
-| 壹万壹元整（节间零省略） | ERROR: noncanonical or ambiguous numeral | 附一第四条第（三）项允许的省略，cnnum 拒绝 |
+| 壹万壹元整（省略必填零，=10001） | ERROR: noncanonical or ambiguous numeral | cnnum 拒绝是对的：10001 万位为 1，不满足附一第四项第（三）目可省零条件，本项目已修正为判不合规 |
+| 壹仟陆佰捌拾元叁角贰分（1680.32 省零式） | 168032 | 接受 |
+| 壹仟陆佰捌拾元零叁角贰分（1680.32 带零式） | ERROR: noncanonical financial amount（variants=true 亦然） | 附一第四项第（三）目允许的合法写法，cnnum 拒绝 |
+| 壹拾万零柒仟元伍角叁分（107000.53 万后零） | ERROR: noncanonical or ambiguous numeral | 附一第四项第（三）目合法写法，cnnum 拒绝 |
+| 壹拾万柒仟元零伍角叁分（107000.53 元后零） | ERROR: noncanonical financial amount | 同上 |
 | 壹元伍角（角后省整） | 150 | 接受 |
 | 壹元伍分（角零漏零） | ERROR: noncanonical financial amount | 只报错，不区分「数值对、写法不合规」 |
 | 壹仟玖元整（中间零省略） | ERROR: noncanonical or ambiguous numeral | 同上 |
@@ -71,7 +75,9 @@ cnnum `parse_money` 返回整数分。实测：
 | 壹佰零伍元整 | 10500 | 解析成功——但与小写 100.50 不一致这件事，单条解析无从判断 |
 
 本项目对同一批写法（兼容模式）给出分级诊断而非一律报错，例如
-壹万壹元整记 info（合法省略）、壹元伍分记 warning（数值正确、
+壹万壹元整记 warning（省略必填零、数值正确但写法不合规）、
+1680.32 带零式记 info（附一第四项第（三）目合法变体）、
+壹元伍分记 warning（数值正确、
 写法不合规，定位第 6 字并给建议写法与法规依据）、
 一百元整记 error 并定位禁用字「一」在第 4 字。
 
@@ -114,13 +120,15 @@ cnnum 0.4.0 公开 API 全清单（`pkg.generated.mbti`）：
 - 包内带 Node 文件/JSONL/本地 HTTP 入口与参考向量测试体系
   （其 TESTING.md 记载 118 个固定案例、1476 项参考比较
   ——1466 一致、10 有意差异，JS/Wasm-GC 各 15 组检查）。
-  本项目 30 组测试，体量不及。
+  本项目 37 组测试（含 500 组往返性质测试），体量不及。
 
 ## 五、外部说法核实
 
 - 「cnnum 有 variants 变体开关」：**属实**。`parse_money` 等
   解析 API 有 `variants?` 参数，实测可接受圆/正/繁体；
-  但不接受节间零省略，也不接受「人民币」前缀。
+  但不接受附一第四项第（三）目允许的带零合法写法
+  （1680.32「元零叁角」variants=true 亦拒绝），
+  也不接受「人民币」前缀；壹万壹的拒绝则与法规一致。
 - 「cnnum 有 4000 个金额往返测试用例」：**未核实，且与包内
   文档不符**。0.4.0 包内 TESTING.md 记载的是 118 个固定案例、
   1476 项参考比较、307 条旧入口异常输入，未见 4000 这一数字；

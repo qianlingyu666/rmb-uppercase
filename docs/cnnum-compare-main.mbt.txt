@@ -38,4 +38,9 @@ fn main {
   println("format_currency 0.05 zero_yuan => " + (try { @cnnum.format_currency("0.05", zero_yuan=true) } catch { @cnnum.Invalid(msg) => "ERROR: " + msg }))
   println("parse_money 零元整 => " + (try { @cnnum.parse_money("零元整").to_string() } catch { @cnnum.Invalid(msg) => "ERROR: " + msg }))
   println("parse_money 负壹元整 => " + (try { @cnnum.parse_money("负壹元整").to_string() } catch { @cnnum.Invalid(msg) => "ERROR: " + msg }))
+  println("parse_money 壹仟陆佰捌拾元叁角贰分(1680.32省零) => " + (try { @cnnum.parse_money("壹仟陆佰捌拾元叁角贰分").to_string() } catch { @cnnum.Invalid(msg) => "ERROR: " + msg }))
+  println("parse_money 壹仟陆佰捌拾元零叁角贰分(1680.32带零) => " + (try { @cnnum.parse_money("壹仟陆佰捌拾元零叁角贰分").to_string() } catch { @cnnum.Invalid(msg) => "ERROR: " + msg }))
+  println("parse_money 壹仟陆佰捌拾元零叁角贰分 variants=true => " + (try { @cnnum.parse_money("壹仟陆佰捌拾元零叁角贰分", variants=true).to_string() } catch { @cnnum.Invalid(msg) => "ERROR: " + msg }))
+  println("parse_money 壹拾万零柒仟元伍角叁分(107000.53万后零) => " + (try { @cnnum.parse_money("壹拾万零柒仟元伍角叁分").to_string() } catch { @cnnum.Invalid(msg) => "ERROR: " + msg }))
+  println("parse_money 壹拾万柒仟元零伍角叁分(107000.53元后零) => " + (try { @cnnum.parse_money("壹拾万柒仟元零伍角叁分").to_string() } catch { @cnnum.Invalid(msg) => "ERROR: " + msg }))
 }

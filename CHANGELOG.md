@@ -5,6 +5,15 @@
 
 ## 未发布
 
+- 反模式初筛提示（`patterns.mbt`，规则 PAT-01..03，工具规则非法规
+  条文）：重复行 `DUPLICATE_ROW`、整百金额异常集中
+  `ROUND_AMOUNT_CONCENTRATION`（≥10 行、整百 ≥8 且占比 ≥80%）、
+  单位错位嫌疑 `SUSPECTED_UNIT_SHIFT`（恰好相差 10/100/1000 倍）、
+  月日互换嫌疑 `SUSPECTED_MONTH_DAY_SWAP`。全部只报 info、绝不判错，
+  不影响通过/警告/错误汇总与退出码；`AuditReport` 新增
+  `batch_diagnostics` 与 `info_count`（info 单独计数），文本与 JSON
+  报告均输出。新增 3 组测试（共 36 组）
+
 - 诊断规则 ID：每条诊断新增 `rule_id` 字段（AMT-01..06 / DATE-01..02 /
   CSV-01..03 / INPUT-01），文本与 JSON 报告均输出；RULES.md 规则矩阵
   每行标注规则 ID 与法规出处，工具规则注明非法规条文

@@ -214,7 +214,7 @@ pub fn audit_date_in_year(
     )
     return diagnostics
   }
-  let month = parse_cn_small_number(trimmed[:month_end].to_string())
+  let month = parse_cn_small_number(trimmed[:month_end].to_owned())
   let day = parse_cn_small_number(
     trimmed[month_end + 1:trimmed.length() - 1].to_owned(),
   )

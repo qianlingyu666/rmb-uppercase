@@ -49,3 +49,9 @@ jobs:
         run: |
           moon run cmd/main -- 1.05 1001 1234.56
           moon run cmd/main -- --help
+
+      - name: run example (CLI audit)
+        shell: bash
+        run: |
+          moon run cmd/main -- --audit "$(cat examples/tickets_ok.csv)"
+          ! moon run cmd/main -- --audit "$(cat examples/tickets.csv)" --compat

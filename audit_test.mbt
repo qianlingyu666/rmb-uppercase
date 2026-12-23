@@ -287,3 +287,152 @@ test "审计报告：JSON 确定性与文本汇总" {
     ),
   )
 }
+
+///|
+fn position_of(
+  diagnostics : Array[@rmb_uppercase.Diagnostic],
+  code : String,
+) -> Int32 {
+  for d in diagnostics {
+    if d.code == code {
+      return d.position
+    }
+  }
+  -999
+}
+
+///|
+test "诊断定位：字符位置（从 1 开始，中文按字计）" {
+  // 禁用简化字「一」是「人民币一百元整」第 4 个字（按字节会是第 10 字节）
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_amount("100", "人民币一百元整"),
+      "INVALID_AMOUNT",
+    ),
+    4,
+  )
+  // 空白位置
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_amount(
+        "100",
+        "人民币 壹佰元整",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "AMOUNT_FORMAT_NONCOMPLIANT",
+    ),
+    4,
+  )
+  // 缺「人民币」指向应插入处（第 1 字之前记为 1）
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_amount("1001", "壹仟零壹元整"),
+      "MISSING_RMB_PREFIX",
+    ),
+    1,
+  )
+  // 变体字「圆」位置
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_amount("100", "人民币壹佰圆整"),
+      "AMOUNT_FORMAT_NONCOMPLIANT",
+    ),
+    6,
+  )
+  // 角后省「整」：缺字插入位置在末尾之后
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_amount(
+        "1.5",
+        "人民币壹元伍角",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "LEGAL_VARIANT_ACCEPTED",
+    ),
+    8,
+  )
+  // 角零分非零漏写「零」：差异在「伍」
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_amount(
+        "1.05",
+        "人民币壹元伍分",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "AMOUNT_FORMAT_NONCOMPLIANT",
+    ),
+    6,
+  )
+  // 无法解析：多出的「整」
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_amount("1", "人民币壹元整整"),
+      "INVALID_AMOUNT",
+    ),
+    7,
+  )
+  // 小写金额：小数超 2 位定位到第 3 位小数，非法字符定位到该字符
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_amount("1.234", "人民币壹元整"),
+      "INVALID_AMOUNT",
+    ),
+    5,
+  )
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_amount("12a3", "人民币壹元整"),
+      "INVALID_AMOUNT",
+    ),
+    3,
+  )
+  // 整行金额不一致无法定位到单字，position 为 -1，不编造
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_amount("100.50", "人民币壹佰零伍元整"),
+      "AMOUNT_MISMATCH",
+    ),
+    -1,
+  )
+}
+
+///|
+test "诊断定位：出票日期与报告输出" {
+  // 缺防变造前缀：差异在第 1 字（应插入「零」）
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_date(
+        "壹月壹拾伍日",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "DATE_FORMAT_NONCOMPLIANT",
+    ),
+    1,
+  )
+  // 简化字日期：第一个非法字符「十」
+  assert_eq(
+    position_of(@rmb_uppercase.audit_date("十月二十日"), "INVALID_DATE"),
+    1,
+  )
+  // 日期不存在是整行问题，不定位
+  assert_eq(
+    position_of(
+      @rmb_uppercase.audit_date(
+        "零贰月零叁拾日",
+        mode=@rmb_uppercase.AuditMode::Compat,
+      ),
+      "INVALID_DATE",
+    ),
+    -1,
+  )
+  // 文本报告带「第X字」，JSON 带 position 数字或 null
+  let report = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n100,人民币 壹佰元整\n100.50,人民币壹佰零伍元整",
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  let text = @rmb_uppercase.report_to_text(report)
+  assert_true(text.contains("第4字"))
+  let json = @rmb_uppercase.report_to_json(report)
+  assert_true(json.contains("\"position\":4"))
+  assert_true(json.contains("\"position\":null"))
+}

@@ -201,6 +201,9 @@ pub fn audit_date_in_year(
   }
   let rule = "附一第四条第（六）项：出票日期必须大写，月为壹、贰、壹拾及日为壹至玖、壹拾、贰拾、叁拾前加「零」，日为拾壹至拾玖前加「壹」"
   if month_end < 0 || !trimmed.has_suffix("日") {
+    let bad = first_disallowed_position(
+      trimmed, "零壹贰叁肆伍陆柒捌玖拾月日",
+    )
     diagnostics.push(
       diagnostic(
         "INVALID_DATE",
@@ -210,6 +213,7 @@ pub fn audit_date_in_year(
         "出票日期大写无法解析，须为「X月X日」大写形式",
         "",
         rule,
+        position=if bad < 0 { -1 } else { leading_blank_count(text) + bad },
       ),
     )
     return diagnostics
@@ -219,6 +223,9 @@ pub fn audit_date_in_year(
     trimmed[month_end + 1:trimmed.length() - 1].to_owned(),
   )
   if month < 1 || month > 12 || day < 1 {
+    let bad = first_disallowed_position(
+      trimmed, "零壹贰叁肆伍陆柒捌玖拾月日",
+    )
     diagnostics.push(
       diagnostic(
         "INVALID_DATE",
@@ -228,6 +235,7 @@ pub fn audit_date_in_year(
         "出票日期大写无法解析",
         "",
         rule,
+        position=if bad < 0 { -1 } else { leading_blank_count(text) + bad },
       ),
     )
   } else if !valid_date(year, month, day) {
@@ -260,6 +268,8 @@ pub fn audit_date_in_year(
         "出票日期大写未按防变造规则规范填写",
         suggestion,
         rule,
+        position=leading_blank_count(text) +
+          first_diff_position(trimmed, suggestion),
       ),
     )
   }

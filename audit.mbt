@@ -232,8 +232,13 @@ pub fn report_to_text(report : AuditReport) -> String {
       buf.write_string("第 \{row.row} 行：通过\n")
     }
     for d in row.diagnostics {
+      let position_text = if d.position > 0 {
+        "，第\{d.position}字"
+      } else {
+        ""
+      }
       buf.write_string(
-        "第 \{row.row} 行 [\{d.severity.to_string()}] \{d.code}（\{d.field}）：\{d.message}",
+        "第 \{row.row} 行 [\{d.severity.to_string()}] \{d.code}（\{d.field}\{position_text}）：\{d.message}",
       )
       if d.suggestion.length() > 0 {
         buf.write_string("；建议规范写法：\{d.suggestion}")
@@ -294,8 +299,9 @@ pub fn report_to_json(report : AuditReport) -> String {
       if j > 0 {
         buf.write_string(",")
       }
+      let position_json = if d.position > 0 { "\{d.position}" } else { "null" }
       buf.write_string(
-        "{\"code\":\"\{d.code}\",\"severity\":\"\{d.severity.to_string()}\",\"field\":\"\{d.field}\",\"original\":\"\{json_escape(d.original)}\",\"message\":\"\{json_escape(d.message)}\",\"suggestion\":\"\{json_escape(d.suggestion)}\",\"rule\":\"\{json_escape(d.rule)}\"}",
+        "{\"code\":\"\{d.code}\",\"severity\":\"\{d.severity.to_string()}\",\"field\":\"\{d.field}\",\"original\":\"\{json_escape(d.original)}\",\"position\":\{position_json},\"message\":\"\{json_escape(d.message)}\",\"suggestion\":\"\{json_escape(d.suggestion)}\",\"rule\":\"\{json_escape(d.rule)}\"}",
       )
     }
     buf.write_string("]}")

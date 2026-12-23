@@ -2,7 +2,7 @@
 
 **票据金额与出票日期批量合规审计工具**（MoonBit）。
 
-它解决的不是「把数字转成大写」——那是底层基础能力，本项目不以此为创新点。它解决的是财务票据复核中的审计问题：一批票据的大小写金额是否一致、大写写法是否符合填写规范、出票日期大写是否合规，并逐行给出可追踪的诊断（行号、字段、稳定错误代码、严重程度、建议规范写法、法规依据）与汇总统计。
+它解决的不是「把数字转成大写」——那是底层基础能力，本项目不以此为创新点。它解决的是财务票据复核中的审计问题：一批票据的大小写金额是否一致、大写写法是否符合填写规范、出票日期大写是否合规，并逐行给出可追踪的诊断（行号、字段、出错字符位置、稳定错误代码、严重程度、建议规范写法、法规依据）与汇总统计。
 
 规则依据：《支付结算办法》（银发〔1997〕393号）第十三条「中文大写金额与阿拉伯数字必须一致」及附一《正确填写票据和结算凭证的基本规定》。
 
@@ -79,7 +79,7 @@ MoonBit 生态已有中文数字处理工具，例如 mooncakes 上发布的 `do
 | 票据填写规则 | 通用转换配置 | 按银发〔1997〕393号附一建立规则矩阵：人民币字样、整/正、圆/元、零的省略边界、禁用简化字 |
 | 出票日期 | 通用数字转换 | 票据专用防变造前缀规则 + 日历有效性校验 |
 | 批量处理 | 单条转换 API | CSV 批量审计：逐行诊断、失败隔离、行号留痕、汇总统计、退出码 |
-| 报告 | 转换结果/错误 | 文本与 JSON 审计报告，含稳定错误代码、严重程度、建议写法、法规依据与规则集版本，可复现 |
+| 报告 | 转换结果/错误 | 文本与 JSON 审计报告，含稳定错误代码、严重程度、出错字符位置、建议写法、法规依据与规则集版本，可复现 |
 
 底层转换能力（字符串解析、不用浮点、严格校验）作为审计的基础保留在本仓库中，原创工作集中在票据规则引擎、跨字段一致性检查、日期专用规则与批量诊断报告。
 
@@ -107,7 +107,7 @@ pub fn report_to_text(report : AuditReport) -> String
 pub fn report_to_json(report : AuditReport) -> String
 ```
 
-诊断类型 `Diagnostic` 字段：`code`（稳定错误代码，如 `AMOUNT_MISMATCH`、`INVALID_AMOUNT`、`MISSING_RMB_PREFIX`、`AMOUNT_FORMAT_NONCOMPLIANT`、`INVALID_DATE`、`DATE_FORMAT_NONCOMPLIANT`、`LEGAL_VARIANT_ACCEPTED`、`CSV_FORMAT`、`CSV_ROW_FORMAT`、`EMPTY_FIELD`）、`severity`（`Error`/`Warning`/`Info`）、`field`、`original`、`message`、`suggestion`、`rule`。模式 `AuditMode` 为 `Strict`（默认）或 `Compat`。
+诊断类型 `Diagnostic` 字段：`code`（稳定错误代码，如 `AMOUNT_MISMATCH`、`INVALID_AMOUNT`、`MISSING_RMB_PREFIX`、`AMOUNT_FORMAT_NONCOMPLIANT`、`INVALID_DATE`、`DATE_FORMAT_NONCOMPLIANT`、`LEGAL_VARIANT_ACCEPTED`、`CSV_FORMAT`、`CSV_ROW_FORMAT`、`EMPTY_FIELD`）、`severity`（`Error`/`Warning`/`Info`）、`field`、`original`、`position`（出错字符在 `original` 中的位置，从 1 开始、中文按字计；缺字类问题指向应插入处；无法定位到单字时为 -1，JSON 中为 `null`）、`message`、`suggestion`、`rule`。模式 `AuditMode` 为 `Strict`（默认）或 `Compat`。
 
 ### 底层转换 API（基础能力）
 

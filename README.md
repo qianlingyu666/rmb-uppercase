@@ -91,6 +91,7 @@ MoonBit 生态已有中文数字处理工具，例如 mooncakes 上发布的 `do
 底层转换能力（字符串解析、不用浮点、严格校验）作为审计的基础保留在本仓库中，原创工作集中在票据规则引擎、跨字段一致性检查、日期专用规则与批量诊断报告。
 
 与 cnnum 的逐项对照已经实际运行验证（同一批样本跑两边，含 cnnum 更强的转换范围与配置项），见 [docs/COMPETITOR.md](docs/COMPETITOR.md)，复现脚本为 `docs/cnnum-compare-main.mbt.txt`。
+项目转型与关键修正的复盘见 [DEVLOG.md](DEVLOG.md)。
 
 ## API
 
@@ -124,7 +125,7 @@ pub fn report_to_json(report : AuditReport) -> String
 /// 金额字符串 -> 中文大写
 pub fn to_uppercase(amount : String) -> Result[String, String]
 
-/// 带选项转换；Options::new(omit_zheng=true) 可省略结尾的「整」
+/// 带选项转换；Options::new(write_zheng=false) 可省略结尾的「整」（默认 write_zheng=true）
 pub fn to_uppercase_with_options(amount : String, options : Options) -> Result[String, String]
 
 /// 中文大写 -> 十进制字符串

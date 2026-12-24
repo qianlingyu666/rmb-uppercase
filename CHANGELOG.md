@@ -5,6 +5,14 @@
 
 ## 未发布
 
+- 开发复盘 `DEVLOG.md`：初审驳回与定位转型、法规依据核对、
+  零省略 bug 修复、竞品 43 样本对照、CSV 边界与规则 ID 细分
+- 破坏性改名：`Options.omit_zheng` 改为 `write_zheng`
+  （默认 true）；原 `omit_zheng=true` 等价于新
+  `write_zheng=false`，旧调用需改名并取反
+- 重构：十进制金额统一经 `ParsedAmount` 单一解析入口
+  （`amount.mbt`）解析，转换 / 规范化 / 校验 / 审计换算
+  不再重复解析与重复判定负零，行为不变
 - CSV 解析补齐边界（RFC 4180 常用子集）：UTF-8 BOM、CRLF、引号字段
   （含逗号/多行、`""` 转义），引号未闭合等结构错误逐行诊断
   （CSV-02）不静默错解析；新增 2 组 CSV 边界测试（共 40 组）

@@ -21,7 +21,7 @@ pub fn validate_batch(amounts : Array[String]) -> (Int32, (String, String)?) {
   let mut valid_count = 0
   let mut first_error : (String, String)? = None
   for amount in amounts {
-    match to_uppercase(amount) {
+    match parse_amount(amount) {
       Ok(_) => valid_count = valid_count + 1
       Err(message) =>
         if first_error is None {

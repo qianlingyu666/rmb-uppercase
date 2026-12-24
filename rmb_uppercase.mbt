@@ -152,19 +152,19 @@ fn integer_to_uppercase(digits : Array[Int32]) -> String {
 /// 转换选项。默认与 `to_uppercase` 相同。
 #derive(Debug, Eq)
 pub struct Options {
-  /// 角、分都为零（或只有角）时是否以「整」结尾。
-  /// 有些内部系统不写「整」，可设为 false。
-  omit_zheng : Bool
+  /// 角、分都为零（或只有角）时是否以「整」结尾，默认 true。
+  /// 有些内部系统不写「整」，可设为 false 省略。
+  write_zheng : Bool
 }
 
 ///|
 pub fn Options::default() -> Options {
-  { omit_zheng: false, }
+  { write_zheng: true, }
 }
 
 ///|
-pub fn Options::new(omit_zheng~ : Bool = false) -> Options {
-  { omit_zheng, }
+pub fn Options::new(write_zheng~ : Bool = true) -> Options {
+  { write_zheng, }
 }
 
 ///|
@@ -178,86 +178,34 @@ pub fn to_uppercase_with_options(
   amount : String,
   options : Options,
 ) -> Result[String, String] {
-  let chars = amount.to_array()
-  if chars.length() == 0 {
-    return Err("金额不能为空")
+  let parsed = match parse_amount(amount) {
+    Ok(value) => value
+    Err(message) => return Err(message)
   }
-  let mut index = 0
-  let mut negative = false
-  if chars[0] == '-' {
-    negative = true
-    index = 1
-    if chars.length() == 1 {
-      return Err("负号后面没有数字")
-    }
-  }
-  // 整数部分
-  let integer_digits : Array[Int32] = []
-  while index < chars.length() && is_digit(chars[index]) {
-    integer_digits.push(digit_value(chars[index]))
-    index = index + 1
-  }
-  if integer_digits.length() == 0 {
-    return Err("整数部分缺少数字")
-  }
-  if integer_digits.length() > 1 && integer_digits[0] == 0 {
-    return Err("整数部分不能有多余的前导零")
-  }
-  if integer_digits.length() > 12 {
-    return Err("金额过大，整数部分最多 12 位（千亿位）")
-  }
-  // 小数部分
-  let mut jiao = 0
-  let mut fen = 0
-  if index < chars.length() {
-    if chars[index] != '.' {
-      return Err("金额中包含非法字符")
-    }
-    index = index + 1
-    let fraction_start = index
-    while index < chars.length() && is_digit(chars[index]) {
-      index = index + 1
-    }
-    let fraction_length = index - fraction_start
-    if fraction_length == 0 {
-      return Err("小数点后面缺少数字")
-    }
-    if fraction_length > 2 {
-      return Err("小数最多 2 位（角、分），不做四舍五入")
-    }
-    jiao = digit_value(chars[fraction_start])
-    if fraction_length == 2 {
-      fen = digit_value(chars[fraction_start + 1])
-    }
-  }
-  if index != chars.length() {
-    return Err("金额中包含非法字符")
-  }
-  let is_zero = integer_digits.all(fn(d) { d == 0 }) && jiao == 0 && fen == 0
   let buf = StringBuilder()
-  if negative && !is_zero {
+  if parsed.is_negative() {
     buf.write_string("负")
   }
-  buf.write_string(integer_to_uppercase(integer_digits))
+  buf.write_string(integer_to_uppercase(parsed.integer_digits))
   buf.write_string("元")
-  if jiao == 0 && fen == 0 {
-    if !options.omit_zheng {
+  if parsed.jiao == 0 && parsed.fen == 0 {
+    if options.write_zheng {
       buf.write_string("整")
     }
-  } else if fen == 0 {
-    buf.write_string(digit_name(jiao))
+  } else if parsed.fen == 0 {
+    buf.write_string(digit_name(parsed.jiao))
     buf.write_string("角")
-    if !options.omit_zheng {
+    if options.write_zheng {
       buf.write_string("整")
     }
-  } else if jiao == 0 {
+  } else if parsed.jiao == 0 {
     buf.write_string("零")
-    buf.write_string(digit_name(fen))
+    buf.write_string(digit_name(parsed.fen))
     buf.write_string("分")
   } else {
-    buf.write_string(digit_name(jiao))
+    buf.write_string(digit_name(parsed.jiao))
     buf.write_string("角")
-    buf.write_string(digit_name(fen))
+    buf.write_string(digit_name(parsed.fen))
     buf.write_string("分")
   }
   Ok(buf.to_string())

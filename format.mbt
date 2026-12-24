@@ -6,53 +6,21 @@
 /// 把金额规范化为固定两位小数的字符串。
 /// 例如 "1" -> "1.00"，"1.5" -> "1.50"，"-0" -> "0.00"。
 pub fn normalize(amount : String) -> Result[String, String] {
-  match to_uppercase(amount) {
-    Err(message) => Err(message)
-    Ok(_) => {
-      let chars = amount.to_array()
-      let mut start = 0
-      let mut negative = false
-      if chars[0] == '-' {
-        negative = true
-        start = 1
-      }
-      let mut dot = -1
-      for i = start; i < chars.length(); i = i + 1 {
-        if chars[i] == '.' {
-          dot = i
-          break
-        }
-      }
-      let int_end = if dot < 0 { chars.length() } else { dot }
-      let buf = StringBuilder()
-      let mut all_zero = true
-      for i = start; i < int_end; i = i + 1 {
-        if chars[i] != '0' {
-          all_zero = false
-        }
-      }
-      let fraction : Array[Char] = ['0', '0']
-      if dot >= 0 {
-        fraction[0] = chars[dot + 1]
-        if dot + 2 < chars.length() {
-          fraction[1] = chars[dot + 2]
-        }
-      }
-      if fraction[0] != '0' || fraction[1] != '0' {
-        all_zero = false
-      }
-      if negative && !all_zero {
-        buf.write_string("-")
-      }
-      for i = start; i < int_end; i = i + 1 {
-        buf.write_string(chars[i].to_string())
-      }
-      buf.write_string(".")
-      buf.write_string(fraction[0].to_string())
-      buf.write_string(fraction[1].to_string())
-      Ok(buf.to_string())
-    }
+  let parsed = match parse_amount(amount) {
+    Ok(value) => value
+    Err(message) => return Err(message)
   }
+  let buf = StringBuilder()
+  if parsed.is_negative() {
+    buf.write_string("-")
+  }
+  for d in parsed.integer_digits {
+    buf.write_string(d.to_string())
+  }
+  buf.write_string(".")
+  buf.write_string(parsed.jiao.to_string())
+  buf.write_string(parsed.fen.to_string())
+  Ok(buf.to_string())
 }
 
 ///|

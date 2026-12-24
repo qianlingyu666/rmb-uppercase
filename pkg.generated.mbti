@@ -95,10 +95,10 @@ pub struct Diagnostic {
 
 #derive(Eq, @debug.Debug)
 pub struct Options {
-  omit_zheng : Bool
+  write_zheng : Bool
 }
 pub fn Options::default() -> Self
-pub fn Options::new(omit_zheng? : Bool) -> Self
+pub fn Options::new(write_zheng? : Bool) -> Self
 
 #derive(@debug.Debug)
 pub struct RowAudit {

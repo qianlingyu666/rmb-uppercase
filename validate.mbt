@@ -5,7 +5,7 @@
 ///|
 /// 判断十进制金额字符串是否合法（规则与 `to_uppercase` 相同）。
 pub fn is_valid(amount : String) -> Bool {
-  match to_uppercase(amount) {
+  match parse_amount(amount) {
     Ok(_) => true
     Err(_) => false
   }

@@ -182,27 +182,16 @@ pub let rule_profile : String = "PBOC_PAYMENT_1997"
 ///|
 /// 把合法金额字符串换算成分（整数），用于精确比较，禁用浮点。
 fn amount_to_cents(amount : String) -> Result[Int64, String] {
-  match normalize(amount) {
-    Err(message) => Err(message)
-    Ok(normalized) => {
-      let chars = normalized.to_array()
-      let mut start = 0
-      let mut negative = false
-      if chars[0] == '-' {
-        negative = true
-        start = 1
-      }
-      let dot = chars.length() - 3
-      let mut cents : Int64 = 0L
-      for i = start; i < dot; i = i + 1 {
-        cents = cents * 10L + digit_value(chars[i]).to_int64()
-      }
-      cents = cents * 100L +
-        digit_value(chars[dot + 1]).to_int64() * 10L +
-        digit_value(chars[dot + 2]).to_int64()
-      Ok(if negative { -cents } else { cents })
-    }
+  let parsed = match parse_amount(amount) {
+    Ok(value) => value
+    Err(message) => return Err(message)
   }
+  let mut cents : Int64 = 0L
+  for d in parsed.integer_digits {
+    cents = cents * 10L + d.to_int64()
+  }
+  cents = cents * 100L + parsed.jiao.to_int64() * 10L + parsed.fen.to_int64()
+  Ok(if parsed.is_negative() { -cents } else { cents })
 }
 
 ///|

@@ -98,8 +98,8 @@ test "ChatGPT 审查建议的边界用例" {
 }
 
 ///|
-test "omit_zheng 选项" {
-  let options = @rmb_uppercase.Options::new(omit_zheng=true)
+test "write_zheng 选项" {
+  let options = @rmb_uppercase.Options::new(write_zheng=false)
   assert_eq(
     @rmb_uppercase.to_uppercase_with_options("1", options),
     Ok("壹元"),
@@ -117,6 +117,18 @@ test "omit_zheng 选项" {
       "1",
       @rmb_uppercase.Options::default(),
     ),
+    Ok("壹元整"),
+  )
+  // write_zheng 默认 true，显式传 true 与默认一致
+  assert_eq(
+    @rmb_uppercase.to_uppercase_with_options(
+      "1.5",
+      @rmb_uppercase.Options::new(write_zheng=true),
+    ),
+    Ok("壹元伍角整"),
+  )
+  assert_eq(
+    @rmb_uppercase.to_uppercase_with_options("1", @rmb_uppercase.Options::new()),
     Ok("壹元整"),
   )
 }

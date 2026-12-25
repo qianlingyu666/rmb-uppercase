@@ -54,6 +54,21 @@ moon run cmd/main -- --audit "$(cat examples/tickets.csv)" --compat
 
 CSV 格式：首行表头 `amount,uppercase[,date]`（也接受中文表头 `金额,大写金额,出票日期`）；解析按 RFC 4180 常用子集，接受 UTF-8 BOM、CRLF 换行，双引号字段可含逗号/换行且 `` 转义双引号，引号未闭合等结构错误逐行诊断不静默错解析；空行跳过但行号按原始行号计（多行字段按起始行）；坏行只产生本行诊断，不拖垮整批（失败隔离）。
 
+### 可直接运行的完整演示
+
+`examples/audit-demo.csv` 是脱敏人工构造样本，一行一种情形：正常、合法变体、
+大小写不一致、金额与日期格式违规、日期不存在、非法金额、字段数不一致与
+必填为空两类混合坏行，坏行之后再放一行正常票据证明失败隔离。一条命令跑完
+文本报告、JSON 报告与全通过批次对照：
+
+```bash
+bash examples/run-demo.sh
+```
+
+预期要点：演示批次汇总「共 9 行，通过 3 行，警告 1 行，错误 5 行，info 提示 1 条」、
+退出码 1；JSON 报告指纹与文本报告一致；`examples/tickets_ok.csv` 全通过、退出码 0。
+逐行样本说明见 [examples/README.md](examples/README.md)。
+
 ## 三层判断
 
 审计把三个问题分开回答，而不是只给一个 true/false：
@@ -168,7 +183,7 @@ moon test                                     # 40 组测试
 - `fingerprint.mbt`：SHA-256 自实现与跨字段校验指纹（输入原文 + 模式 + 规则集）
 - `rmb_uppercase.mbt` / `parse.mbt` / `format.mbt` / `validate.mbt` / `batch.mbt`：底层转换与校验
 - `cmd/main/main.mbt`：命令行工具
-- `examples/tickets.csv`：可复现的审计示例数据
+- `examples/`：可复现的审计示例数据（`tickets.csv` / `tickets_ok.csv`）与端到端演示（`audit-demo.csv` + `run-demo.sh`，说明见 `examples/README.md`）
 - `rmb_uppercase_test.mbt` / `audit_test.mbt`：40 组测试（转换边界、500 组往返性质、审计业务样本、零省略边界、日期边界、CSV 文件级错误与解析边界、诊断定位、规则 ID、指纹向量、反模式提示）
 
 ## 许可证

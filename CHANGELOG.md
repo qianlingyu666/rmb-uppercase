@@ -5,6 +5,13 @@
 
 ## 未发布
 
+- 端到端审计演示：`examples/audit-demo.csv`（脱敏人工构造，覆盖正常、
+  大小写不一致、格式违规、日期错误、混合坏行与失败隔离）+
+  `examples/run-demo.sh`（文本/JSON 报告与退出码对照）+
+  `examples/README.md` 逐行说明；README 完整演示节给出运行命令与预期要点
+- mooncakes 发布准备清单 `docs/PUBLISHING.md`：元数据/许可证/README
+  第一屏核查、注册表查重、独立消费者项目本地引入验证；
+  只准备未发布，版本号与 CHANGELOG 结构待发布前拍板
 - 开发复盘 `DEVLOG.md`：初审驳回与定位转型、法规依据核对、
   零省略 bug 修复、竞品 43 样本对照、CSV 边界与规则 ID 细分
 - 破坏性改名：`Options.omit_zheng` 改为 `write_zheng`

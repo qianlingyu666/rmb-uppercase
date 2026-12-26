@@ -5,6 +5,9 @@
 
 ## 未发布
 
+- CI 拆分：主检查只留 ubuntu + windows 必过门禁；macos
+  因 runner 排队拆为手动/每周定时的独立检查
+  （`.github/workflows/macos_check.yml`），不掩盖未跑状态
 - 端到端审计演示：`examples/audit-demo.csv`（脱敏人工构造，覆盖正常、
   大小写不一致、格式违规、日期错误、混合坏行与失败隔离）+
   `examples/run-demo.sh`（文本/JSON 报告与退出码对照）+

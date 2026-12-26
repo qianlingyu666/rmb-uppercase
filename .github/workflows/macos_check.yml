@@ -1,0 +1,57 @@
+name: macos-check
+
+on:
+  workflow_dispatch:
+  schedule:
+    # 每周一 03:00 UTC（北京时间 11:00）跑一次，避开推送高峰排队
+    - cron: '0 3 * * 1'
+
+jobs:
+  check:
+    name: check (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: false
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: moon version
+        run: |
+          moon version --all
+
+      - name: moon update
+        run: |
+          moon update
+
+      - name: moon check
+        run: moon check --deny-warn
+
+      - name: format diff
+        run: |
+          moon fmt
+          git diff --exit-code
+
+      - name: moon test
+        run: |
+          moon test --target all
+
+      - name: moon test --release
+        run: |
+          moon test --target all --release
+
+      - name: run example (CLI batch conversion)
+        run: |
+          moon run cmd/main -- 1.05 1001 1234.56
+          moon run cmd/main -- --help
+
+      - name: run example (CLI audit)
+        shell: bash
+        run: |
+          moon run cmd/main -- --audit "$(cat examples/tickets_ok.csv)"
+          ! moon run cmd/main -- --audit "$(cat examples/tickets.csv)" --compat

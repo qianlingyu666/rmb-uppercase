@@ -133,6 +133,8 @@ AMT-04A（合法零 / 整变体）/ AMT-04B（必填零省略等写法
 - 审计只判断填写合规与大小写一致，不判断交易真实性；
   反模式初筛是启发式提示，阈值写在 RULES.md，
   刻意不报的情形也一并注明。
-- CI 中 macos runner 排队问题保留现状，不以 CI 全绿
-  作为质量宣称；质量证据以本地 `moon check --deny-warn`
-  与 40 组测试为准。
+- CI 主检查（ubuntu + windows）为必过门禁；macos 因
+  runner 排队曾导致整 run 显示失败，已拆为手动触发的
+  独立检查（`.github/workflows/macos_check.yml`，另每周
+  定时跑一次），未跑通前不宣称 macOS 已验证；质量证据
+  以主 CI、`moon check --deny-warn` 与 40 组测试为准。

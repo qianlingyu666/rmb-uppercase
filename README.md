@@ -8,6 +8,49 @@
 
 范围说明：本工具聚焦票据**金额与出票日期的文本规范性**校验，不涉及票据真实性、签章有效性、银行受理结果与 OCR 识别。诊断只给出推荐规范写法，绝不修改原始票据数据（金额与出票日期依法不得更改）。
 
+> **使用声明**：本工具是票据复核辅助工具，不是审计鉴证，也不是法律意见；
+> 诊断结论不能替代银行受理判断，最终以银行受理为准。全部处理在本机
+> 完成，代码不含网络、文件上传逻辑（已核查源码无网络/文件 I/O 调用）；
+> 仍请勿把未脱敏的真实票据数据提交到任何在线服务或公开仓库。
+
+处理流程：
+
+```text
+CSV 票据批次（amount,uppercase[,date]）
+  -> 逐行解析（坏行隔离，不拖垮整批）
+  -> 三层判断：可解析 / 大小写数值一致 / 填写合规（附一规则矩阵）
+  -> 出票日期防变造规则 + 日历有效性校验
+  -> 反模式初筛提示（info，不判错）
+  -> 文本 / JSON 报告：行号、规则 ID、字符位置、建议写法、法规依据、SHA-256 指纹
+```
+
+与现有转换库的差异（简表，逐项实测见 [docs/COMPETITOR.md](docs/COMPETITOR.md)）：
+
+| | cnnum（转换库） | 本项目 |
+| --- | --- | --- |
+| 定位 | 中文数字/金额互转，范围与配置更强 | 票据金额与出票日期合规审计 |
+| 「人民币」前缀规范形式 | 解析不了（实测报错） | 核心输入形态，逐字核对 |
+| 附一合法零变体 | 部分拒绝（实测） | 按数位条件判定，info 记录 |
+| 诊断 | 英文短错误消息 | 代码/规则 ID/位置/建议/法规依据 |
+| 批量 | 单条 API | CSV 批量、失败隔离、报告与退出码 |
+
+最小消费者示例（作为库引入后）：
+
+```moonbit
+let report = @rmb_uppercase.audit_csv(
+  "amount,uppercase\n1001,人民币壹仟零壹元整",
+  mode=@rmb_uppercase.AuditMode::Compat,
+)
+println(@rmb_uppercase.report_to_text(report))
+```
+
+工具链：MoonBit 为主要实现语言；已验证 moon 0.1.20261218 /
+moonc v1.0.0-rc3（2026-12-27 本地实测 `moon check --deny-warn` 与
+`moon test` 全过）。CI（GitHub Actions，ubuntu + windows 必过，
+macOS 独立手动/每周检查、已手动验证通过一次）使用
+`moonbit-community/setup-moonbit` 安装最新工具链并打印
+`moon version --all`。
+
 ## 完整演示
 
 输入一批票据 CSV（`examples/tickets.csv`，含通过行、大小写不一致行、格式不合规行、合法变体行、日期不存在行、非法金额行）：
@@ -65,6 +108,25 @@ CSV 格式：首行表头 `amount,uppercase[,date]`（也接受中文表头 `金
 bash examples/run-demo.sh
 ```
 
+Windows PowerShell（在仓库根目录；先确保 `moon` 在 PATH 中，
+官方安装后位于 `$HOME\.moon\bin`。中文 CSV 须为 UTF-8 编码，
+PowerShell 5.1 读取无 BOM 的 UTF-8 文件可能乱码，故显式指定
+`-Encoding UTF8`，并把输出编码设为 UTF-8）：
+
+```powershell
+$env:Path = "$HOME\.moon\bin;$env:Path"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$csv = Get-Content -Raw -Encoding UTF8 examples\audit-demo.csv
+moon run cmd/main -- --audit $csv --compat
+moon run cmd/main -- --audit $csv --compat --json
+$ok = Get-Content -Raw -Encoding UTF8 examples\tickets_ok.csv
+moon run cmd/main -- --audit $ok --compat
+```
+
+注：PowerShell 命令按 PowerShell 语法编写，尚未在 Windows 真机
+验证（2026-12-27）；如输出乱码，先检查终端代码页是否为 UTF-8
+（`chcp 65001`）与 CSV 文件编码。
+
 预期要点：演示批次汇总「共 9 行，通过 3 行，警告 1 行，错误 5 行，info 提示 1 条」、
 退出码 1；JSON 报告指纹与文本报告一致；`examples/tickets_ok.csv` 全通过、退出码 0。
 逐行样本说明见 [examples/README.md](examples/README.md)。
@@ -86,7 +148,7 @@ bash examples/run-demo.sh
 - **严格模式**（默认）：按附一规范形式逐字核对；法规允许的合法变体报非规范 warning（不称违法），其余写法偏差为 error。
 - **兼容模式**（`--compat`）：接受附一允许受理的合法变体——圆/正、繁体字（萬、億、陸、貳）、角后省略「整」、附一第四项第（三）目允许的零保留/省略（万位或元位为 0 且千位/角位非 0，如 1680.32「元零叁角」与「元叁角」都合法；10001「壹万壹」省略必填零则不合规）——并以 info 记录；其余偏差数值正确时只给 warning。非法简化字（一、二、十、毛、另等，附一第一项明文禁止）在两种模式下都是 error。
 
-反模式初筛提示（`PAT-01..03`，工具规则、非法规条文）：抓「看似合法实则可疑」的写法，只报 **info**、绝不判错、不影响通过/警告/错误汇总与退出码，需人工判断——批量中金额+大写（+日期）完全相同的重复行（疑似重复录入）；整百元金额异常集中（可解析非零行 ≥10、整百 ≥8 行且占比 ≥80%，疑似批量凑整/截断，定额收费批次可忽略）；大小写恰好相差 10/100/1000 倍（疑似拾/佰/仟单位错位）；出票日期月 >12 而互换后合法（疑似月日互换）。单行整元/整百、月日都在 1..12 等无法区分的情形刻意不报，避免误报刷屏。info 诊断在汇总中单独计数（`info_count`），整批层面的提示在 JSON 报告的 `batch_diagnostics` 中。
+反模式初筛提示（`PAT-01..04`，工具规则、非法规条文）：抓「看似合法实则可疑」的写法，只报 **info**、绝不判错、不影响通过/警告/错误汇总与退出码，需人工判断——批量中金额+大写（+日期）完全相同的重复行（疑似重复录入）；整百元金额异常集中（可解析非零行 ≥10、整百 ≥8 行且占比 ≥80%，疑似批量凑整/截断，定额收费批次可忽略）；大小写恰好相差 10/100/1000 倍（疑似拾/佰/仟单位错位）；出票日期月 >12 而互换后合法（疑似月日互换）。单行整元/整百、月日都在 1..12 等无法区分的情形刻意不报，避免误报刷屏。info 诊断在汇总中单独计数（`info_count`），整批层面的提示在 JSON 报告的 `batch_diagnostics` 中。
 
 出票日期按附一第六项的防变造规则生成与校验：月为壹、贰、壹拾及日为壹至玖、壹拾、贰拾、叁拾前加「零」，日为拾壹至拾玖前加「壹」（如 10月20日 → 零壹拾月零贰拾日）。同时校验真实日历有效性：2月30日、4月31日直接拒绝；未提供年份时 2月29日接受（按可能存在的日期放行），提供年份时按闰年校验。
 
@@ -132,7 +194,7 @@ pub fn report_to_text(report : AuditReport) -> String
 pub fn report_to_json(report : AuditReport) -> String
 ```
 
-诊断类型 `Diagnostic` 字段：`code`（稳定错误代码，如 `AMOUNT_MISMATCH`、`INVALID_AMOUNT`、`MISSING_RMB_PREFIX`、`AMOUNT_FORMAT_NONCOMPLIANT`、`INVALID_DATE`、`DATE_FORMAT_NONCOMPLIANT`、`LEGAL_VARIANT_ACCEPTED`、`CSV_FORMAT`、`CSV_ROW_FORMAT`、`EMPTY_FIELD`、`DUPLICATE_ROW`、`ROUND_AMOUNT_CONCENTRATION`、`SUSPECTED_UNIT_SHIFT`、`SUSPECTED_MONTH_DAY_SWAP`）、`rule_id`（命中的审计规则编号，如 `AMT-01`、`DATE-01`、`CSV-01`，矩阵见 RULES.md）、`severity`（`Error`/`Warning`/`Info`）、`field`、`original`、`position`（出错字符在 `original` 中的位置，从 1 开始、中文按字计；缺字类问题指向应插入处；无法定位到单字时为 -1，JSON 中为 `null`）、`message`、`suggestion`、`rule`。模式 `AuditMode` 为 `Strict`（默认）或 `Compat`。
+诊断类型 `Diagnostic` 字段：`code`（稳定错误代码，如 `AMOUNT_MISMATCH`、`INVALID_AMOUNT`、`MISSING_RMB_PREFIX`、`AMOUNT_FORMAT_NONCOMPLIANT`、`INVALID_DATE`、`DATE_FORMAT_NONCOMPLIANT`、`LEGAL_VARIANT_ACCEPTED`、`CSV_FORMAT`、`CSV_ROW_FORMAT`、`EMPTY_FIELD`、`DUPLICATE_ROW`、`ROUND_AMOUNT_CONCENTRATION`、`SUSPECTED_UNIT_SHIFT`、`SUSPECTED_MONTH_DAY_SWAP`）、`rule_id`（命中的审计规则编号，如 `AMT-01`、`DATE-01`、`CSV-01`，一项检查一个编号，矩阵见 RULES.md）、`legacy_rule_id`（规则拆分前的旧编号：`AMT-04A1`/`AMT-04A2` 的旧编号为 `AMT-04A`、`PAT-04` 的旧编号为 `PAT-03`，未拆分规则为空字符串，JSON 报告中为 `null`）、`severity`（`Error`/`Warning`/`Info`）、`field`、`original`、`position`（出错字符在 `original` 中的位置，从 1 开始、中文按字计；缺字类问题指向应插入处；无法定位到单字时为 -1，JSON 中为 `null`）、`message`、`suggestion`、`rule`。模式 `AuditMode` 为 `Strict`（默认）或 `Compat`。
 
 ### 底层转换 API（基础能力）
 

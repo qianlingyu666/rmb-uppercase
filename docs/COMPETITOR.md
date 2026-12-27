@@ -1,6 +1,6 @@
 # 竞品对照实测：dongxuan2012/cnnum vs rmb-uppercase
 
-实测日期：2026-12-23。对象：mooncakes 发布的 `dongxuan2012/cnnum@0.4.0`
+实测日期：2026-12-23；2026-12-27 复查 mooncakes 注册表，`dongxuan2012/cnnum` 最新版本仍为 0.4.0，下表数据仍对应当前发布版。对象：mooncakes 发布的 `dongxuan2012/cnnum@0.4.0`
 （MIT 许可证）与本项目 rmb-uppercase（审计版，含字符定位诊断）。
 
 目的：初审驳回指出本项目金额互转与 cnnum 重合。本文用同一批样本
@@ -120,7 +120,7 @@ cnnum 0.4.0 公开 API 全清单（`pkg.generated.mbti`）：
 - 包内带 Node 文件/JSONL/本地 HTTP 入口与参考向量测试体系
   （其 TESTING.md 记载 118 个固定案例、1476 项参考比较
   ——1466 一致、10 有意差异，JS/Wasm-GC 各 15 组检查）。
-  本项目 38 组测试（含 500 组往返性质测试），体量不及。
+  本项目 40 组测试（含 500 组往返性质测试），体量不及。
 
 ## 五、外部说法核实
 

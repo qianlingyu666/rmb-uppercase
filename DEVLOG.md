@@ -136,5 +136,19 @@ AMT-04A（合法零 / 整变体）/ AMT-04B（必填零省略等写法
 - CI 主检查（ubuntu + windows）为必过门禁；macos 因
   runner 排队曾导致整 run 显示失败，已拆为手动触发的
   独立检查（`.github/workflows/macos_check.yml`，另每周
-  定时跑一次），未跑通前不宣称 macOS 已验证；质量证据
-  以主 CI、`moon check --deny-warn` 与 40 组测试为准。
+  定时跑一次）；macOS 已于 2026-12-26 手动触发验证通过
+  一次，主 CI（ubuntu + windows）同日全绿。质量证据以
+  主 CI、`moon check --deny-warn` 与 40 组测试为准。
+
+## 2026-12-27：规则 ID 唯一性与证据链地基
+
+外部审查指出「一项检查一个稳定编号」当时没做到：AMT-04A 同时
+对应角后省略「整」与零的保留/省略，PAT-03 同时对应单位错位与
+月日互换。已拆为 AMT-04A1/AMT-04A2 与 PAT-03/PAT-04，两类合法
+变体同时出现时各报一条；诊断新增 `legacy_rule_id` 保留旧编号
+兼容映射，CHANGELOG 标 BREAKING 与迁移方式。另加版本一致性与
+规则 ID 唯一性自动检查（`scripts/check_consistency.py`），
+CHANGELOG 两段「未发布」合并为一段，本地工具链升级到
+moon 0.1.20261218 / moonc v1.0.0-rc3 并全量重跑检查与测试。
+本文前面章节中的 AMT-04A、PAT-03（月日互换）为当时历史记录，
+现行编号以 RULES.md 为准。

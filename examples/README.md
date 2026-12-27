@@ -25,7 +25,7 @@ moon run cmd/main -- --audit "$(cat examples/tickets_ok.csv)" --compat
 | 行 | 情形 | 预期诊断 |
 | --- | --- | --- |
 | 2 | 正常票据 | 通过 |
-| 3 | 法规允许的零保留写法（「元零叁角」） | 通过 + info `LEGAL_VARIANT_ACCEPTED`（AMT-04A） |
+| 3 | 法规允许的零保留写法（「元零叁角」） | 通过 + info `LEGAL_VARIANT_ACCEPTED`（AMT-04A2） |
 | 4 | 大小写不一致（100.50 写成壹佰零伍元） | error `AMOUNT_MISMATCH`（AMT-01），建议写法「人民币壹佰元伍角整」 |
 | 5 | 数值对但写法违规（1.05 缺必填零）+ 日期未加防变造零 | warning `AMOUNT_FORMAT_NONCOMPLIANT`（AMT-04B）+ warning `DATE_FORMAT_NONCOMPLIANT`（DATE-01） |
 | 6 | 日期错误（2 月 30 日不存在） | error `INVALID_DATE`（DATE-02） |

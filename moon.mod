@@ -8,7 +8,7 @@ repository = "https://github.com/qianlingyu666/rmb-uppercase"
 
 license = "MIT"
 
-keywords = [ "rmb", "chinese", "uppercase", "money", "audit", "invoice" ]
+keywords = [ "rmb", "chinese", "uppercase", "money", "audit", "compliance" ]
 
 preferred_target = "wasm-gc"
 

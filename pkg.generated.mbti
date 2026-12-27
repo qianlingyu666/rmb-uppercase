@@ -84,6 +84,7 @@ pub fn AuditReport::ok(Self) -> Bool
 pub struct Diagnostic {
   code : String
   rule_id : String
+  legacy_rule_id : String
   severity : Severity
   field : String
   original : String

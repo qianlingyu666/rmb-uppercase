@@ -655,7 +655,19 @@ test "诊断规则 ID：每条诊断可按编号回溯依据" {
     ),
     "AMT-04B",
   )
-  // AMT-04A 合法零省略变体（附一第四项第（三）目）
+  // AMT-04A1 角后省略「整」（附一第二项），legacy 映射回 AMT-04A
+  let zheng_variant = @rmb_uppercase.audit_amount(
+    "1.50",
+    "人民币壹元伍角",
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  assert_eq(rule_id_of(zheng_variant, "LEGAL_VARIANT_ACCEPTED"), "AMT-04A1")
+  for d in zheng_variant {
+    if d.code == "LEGAL_VARIANT_ACCEPTED" {
+      assert_eq(d.legacy_rule_id, "AMT-04A")
+    }
+  }
+  // AMT-04A2 合法零保留/省略变体（附一第四项第（三）目）
   assert_eq(
     rule_id_of(
       @rmb_uppercase.audit_amount(
@@ -665,8 +677,35 @@ test "诊断规则 ID：每条诊断可按编号回溯依据" {
       ),
       "LEGAL_VARIANT_ACCEPTED",
     ),
-    "AMT-04A",
+    "AMT-04A2",
   )
+  // AMT-04A1 与 AMT-04A2 同时出现时各报一条，编号互不重复
+  let both = @rmb_uppercase.audit_amount(
+    "1680.30",
+    "人民币壹仟陆佰捌拾元零叁角",
+    mode=@rmb_uppercase.AuditMode::Compat,
+  )
+  let mut seen_a1 = false
+  let mut seen_a2 = false
+  for d in both {
+    if d.rule_id == "AMT-04A1" {
+      seen_a1 = true
+    }
+    if d.rule_id == "AMT-04A2" {
+      seen_a2 = true
+    }
+    assert_true(d.rule_id != "AMT-04A")
+  }
+  assert_true(seen_a1 && seen_a2)
+  // JSON 报告带 legacy_rule_id 兼容映射，未拆分规则为 null
+  let legacy_json = @rmb_uppercase.report_to_json(
+    @rmb_uppercase.audit_csv(
+      "amount,uppercase\n1680.32,人民币壹仟陆佰捌拾元零叁角贰分",
+      mode=@rmb_uppercase.AuditMode::Compat,
+    ),
+  )
+  assert_true(legacy_json.contains("\"rule_id\":\"AMT-04A2\""))
+  assert_true(legacy_json.contains("\"legacy_rule_id\":\"AMT-04A\""))
   // AMT-04C 两可选零同现（107000.53 万后元后两零）与连续零
   assert_eq(
     rule_id_of(
@@ -897,7 +936,7 @@ test "反模式 PAT-02：整百金额异常集中（保守阈值）" {
 }
 
 ///|
-test "反模式 PAT-03：单位错位与月日互换嫌疑" {
+test "反模式 PAT-03/PAT-04：单位错位与月日互换嫌疑" {
   // 大写为小写 10 倍
   let shift = @rmb_uppercase.audit_amount("100", "人民币壹仟元整")
   assert_true(has_code(shift, "AMOUNT_MISMATCH"))
@@ -920,6 +959,13 @@ test "反模式 PAT-03：单位错位与月日互换嫌疑" {
   assert_true(has_code(swap, "INVALID_DATE"))
   assert_true(has_code(swap, "SUSPECTED_MONTH_DAY_SWAP"))
   assert_eq(severity_of(swap, "SUSPECTED_MONTH_DAY_SWAP"), "info")
+  assert_eq(rule_id_of(swap, "SUSPECTED_MONTH_DAY_SWAP"), "PAT-04")
+  assert_eq(rule_id_of(shift, "SUSPECTED_UNIT_SHIFT"), "PAT-03")
+  for d in swap {
+    if d.code == "SUSPECTED_MONTH_DAY_SWAP" {
+      assert_eq(d.legacy_rule_id, "PAT-03")
+    }
+  }
   for d in swap {
     if d.code == "SUSPECTED_MONTH_DAY_SWAP" {
       assert_eq(d.suggestion, "伍月贰拾叁日")

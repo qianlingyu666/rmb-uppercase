@@ -473,7 +473,12 @@ fn json_escape(text : String) -> String {
 ///|
 fn diagnostic_to_json(d : Diagnostic) -> String {
   let position_json = if d.position > 0 { "\{d.position}" } else { "null" }
-  "{\"code\":\"\{d.code}\",\"rule_id\":\"\{d.rule_id}\",\"severity\":\"\{d.severity.to_string()}\",\"field\":\"\{d.field}\",\"original\":\"\{json_escape(d.original)}\",\"position\":\{position_json},\"message\":\"\{json_escape(d.message)}\",\"suggestion\":\"\{json_escape(d.suggestion)}\",\"rule\":\"\{json_escape(d.rule)}\"}"
+  let legacy_json = if d.legacy_rule_id.length() > 0 {
+    "\"" + d.legacy_rule_id + "\""
+  } else {
+    "null"
+  }
+  "{\"code\":\"\{d.code}\",\"rule_id\":\"\{d.rule_id}\",\"legacy_rule_id\":\{legacy_json},\"severity\":\"\{d.severity.to_string()}\",\"field\":\"\{d.field}\",\"original\":\"\{json_escape(d.original)}\",\"position\":\{position_json},\"message\":\"\{json_escape(d.message)}\",\"suggestion\":\"\{json_escape(d.suggestion)}\",\"rule\":\"\{json_escape(d.rule)}\"}"
 }
 
 ///|

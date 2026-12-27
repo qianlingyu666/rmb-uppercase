@@ -253,13 +253,13 @@ pub fn audit_date_in_year(
       diagnostics.push(
         diagnostic(
           "SUSPECTED_MONTH_DAY_SWAP",
-          "PAT-03",
+          "PAT-04",
           Info,
           "date_uppercase",
           text,
           "出票日期月为 \{month}、日为 \{day}，疑似月日互换；如互换应为 \{day}月\{month}日，请人工核对",
           swapped,
-          "工具规则 PAT-03（非法规条文）：反模式初筛提示，不判错，需人工判断",
+          "工具规则 PAT-04（非法规条文）：反模式初筛提示，不判错，需人工判断",
         ),
       )
     }

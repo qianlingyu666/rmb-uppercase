@@ -49,8 +49,11 @@ pub(all) enum AuditMode {
 
 ///|
 /// 一条结构化诊断。code 为稳定错误代码，可供程序判断；
-/// rule_id 为命中的审计规则编号（AMT-/DATE-/CSV-/INPUT-，
-/// 规则矩阵见 RULES.md，可按编号回溯判定依据）；
+/// rule_id 为命中的审计规则编号（AMT-/DATE-/CSV-/INPUT-/PAT-，
+/// 规则矩阵见 RULES.md，可按编号回溯判定依据，一项检查一个编号）；
+/// legacy_rule_id 为规则拆分前的旧编号（AMT-04A1/AMT-04A2 的旧编号
+/// AMT-04A、PAT-04 的旧编号 PAT-03），未拆分的规则为空字符串，
+/// 供旧报告消费者迁移映射；
 /// suggestion 为推荐规范写法（不自动改原始数据）；
 /// rule 为判断依据的法规条款（工具规则会注明非法规条文）。
 /// position 为出错位置在 original 中的字符下标（从 1 开始，
@@ -61,6 +64,7 @@ pub(all) enum AuditMode {
 pub struct Diagnostic {
   code : String
   rule_id : String
+  legacy_rule_id : String
   severity : Severity
   field : String
   original : String
@@ -82,9 +86,16 @@ fn diagnostic(
   rule : String,
   position~ : Int32 = -1,
 ) -> Diagnostic {
+  // 规则 ID 拆分兼容映射：新编号 -> 拆分前旧编号
+  let legacy_rule_id = match rule_id {
+    "AMT-04A1" | "AMT-04A2" => "AMT-04A"
+    "PAT-04" => "PAT-03"
+    _ => ""
+  }
   {
     code,
     rule_id,
+    legacy_rule_id,
     severity,
     field,
     original,
@@ -598,47 +609,74 @@ pub fn audit_amount(
   if normalized_body == canonical {
     return diagnostics
   }
-  // 合法省略变体
+  // 合法省略变体：角后省略「整」（AMT-04A1）与零的保留/省略
+  // （AMT-04A2）是两项独立检查，分别编号；两者同时出现时各报一条。
   if legal_variants(amount, canonical).contains(normalized_body) {
-    match mode {
-      Strict =>
-        diagnostics.push(
-          diagnostic(
-            "AMOUNT_FORMAT_NONCOMPLIANT",
-            "AMT-04A",
-            Warning,
-            "uppercase_amount",
-            uppercase,
-            "大写金额为法规允许的零/整省略或保留写法，非本库规范形式（严格模式）",
-            suggestion,
-            "附一第二项、第四项第（三）目：合法变体可受理，非本库规范形式",
-            position=body_position_in_original(
-              trimmed,
-              trim_offset,
-              prefix_length,
-              first_diff_position(normalized_body, canonical),
+    let zheng_omitted = canonical.has_suffix("角整") &&
+      normalized_body.has_suffix("角")
+    let restored = if zheng_omitted {
+      normalized_body + "整"
+    } else {
+      normalized_body
+    }
+    let zero_variant = restored != canonical
+    let kinds : Array[(String, String, String)] = []
+    if zheng_omitted {
+      kinds.push(
+        (
+          "AMT-04A1", "角后省略「整」", "附一第二项：角后可以不写「整」，合法变体可受理，非本库规范形式",
+        ),
+      )
+    }
+    if zero_variant {
+      kinds.push(
+        (
+          "AMT-04A2", "零的保留或省略", "附一第四项第（三）目：万位或元位为 0 且千位或角位非 0 时零可写可不写，合法变体可受理，非本库规范形式",
+        ),
+      )
+    }
+    for kind in kinds {
+      let (variant_rule_id, variant_name, variant_basis) = kind
+      match mode {
+        Strict =>
+          diagnostics.push(
+            diagnostic(
+              "AMOUNT_FORMAT_NONCOMPLIANT",
+              variant_rule_id,
+              Warning,
+              "uppercase_amount",
+              uppercase,
+              "大写金额为法规允许的\{variant_name}写法，非本库规范形式（严格模式）",
+              suggestion,
+              variant_basis,
+              position=body_position_in_original(
+                trimmed,
+                trim_offset,
+                prefix_length,
+                first_diff_position(normalized_body, canonical),
+              ),
             ),
-          ),
-        )
-      Compat =>
-        diagnostics.push(
-          diagnostic(
-            "LEGAL_VARIANT_ACCEPTED",
-            "AMT-04A",
-            Info,
-            "uppercase_amount",
-            uppercase,
-            "接受法规允许的零/整保留或省略写法",
-            suggestion,
-            "附一第二项、第四项第（三）目",
-            position=body_position_in_original(
-              trimmed,
-              trim_offset,
-              prefix_length,
-              first_diff_position(normalized_body, canonical),
+          )
+        Compat =>
+          diagnostics.push(
+            diagnostic(
+              "LEGAL_VARIANT_ACCEPTED",
+              variant_rule_id,
+              Info,
+              "uppercase_amount",
+              uppercase,
+              "接受法规允许的\{variant_name}写法",
+              suggestion,
+              variant_basis,
+              position=body_position_in_original(
+                trimmed,
+                trim_offset,
+                prefix_length,
+                first_diff_position(normalized_body, canonical),
+              ),
             ),
-          ),
-        )
+          )
+      }
     }
     return diagnostics
   }

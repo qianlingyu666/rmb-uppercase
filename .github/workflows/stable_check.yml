@@ -37,8 +37,10 @@ jobs:
 
       - name: consistency check (version / rule IDs / legal cases)
         shell: bash
+        env:
+          PYTHONUTF8: "1"
         run: |
-          python3 scripts/check_consistency.py || python scripts/check_consistency.py
+          python scripts/check_consistency.py || python3 scripts/check_consistency.py
 
       - name: format diff
         run: |

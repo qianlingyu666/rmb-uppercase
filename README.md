@@ -149,8 +149,9 @@ moon run cmd/main -- --audit-file examples\tickets_ok.csv --compat
 
 注：PowerShell 文本入口（`--audit $csv`）已于 2026-12-27 在
 Windows 真机验证（9 行汇总退出码 1、全通过退出码 0、中文无
-乱码）；`--audit-file` 文件入口已在云端实测，PowerShell 下
-待发布前真机复核。如输出乱码，先检查终端代码页是否为 UTF-8
+乱码）；`--audit-file` 文件入口已于 2026-12-28 在 Windows
+真机 PowerShell 复核（演示退出码 1、全通过退出码 0、文件
+不存在退出码 2 并有中文报错）。如输出乱码，先检查终端代码页是否为 UTF-8
 （`chcp 65001`）与 CSV 文件编码。
 
 预期要点：演示批次汇总「共 9 行，通过 3 行，警告 1 行，错误 5 行，info 提示 1 条」、

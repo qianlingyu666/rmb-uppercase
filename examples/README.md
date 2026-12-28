@@ -15,9 +15,9 @@ bash examples/run-demo.sh
 也可以单步运行：
 
 ```bash
-moon run cmd/main -- --audit "$(cat examples/audit-demo.csv)" --compat
-moon run cmd/main -- --audit "$(cat examples/audit-demo.csv)" --compat --json
-moon run cmd/main -- --audit "$(cat examples/tickets_ok.csv)" --compat
+moon run cmd/main -- --audit-file examples/audit-demo.csv --compat
+moon run cmd/main -- --audit-file examples/audit-demo.csv --compat --json
+moon run cmd/main -- --audit-file examples/tickets_ok.csv --compat
 ```
 
 ## 每行样本在演示什么

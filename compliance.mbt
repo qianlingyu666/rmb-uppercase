@@ -107,6 +107,39 @@ fn diagnostic(
 }
 
 ///|
+/// 去掉文本两端的字段填充空白（空格/制表符/全角空格），
+/// 返回（裁剪后文本，前导空白字符数）。大写金额内部的空白
+/// 仍按 AMT-02B 诊断；两端填充空白与 CSV 字段裁剪口径一致，
+/// 不算「留有空白」。MoonBit 的 trim 不处理全角空格，
+/// 若直接用 trim，前导全角空格会被误报且位置多算一位。
+fn trim_field_blanks(text : String) -> (String, Int32) {
+  let chars = text.to_array()
+  let mut start = 0
+  while start < chars.length() &&
+        (
+          chars[start] == ' ' ||
+          chars[start] == '\t' ||
+          chars[start] == '\n' ||
+          chars[start] == '\r' ||
+          chars[start] == '　'
+        ) {
+    start = start + 1
+  }
+  let mut end = chars.length()
+  while end > start &&
+        (
+          chars[end - 1] == ' ' ||
+          chars[end - 1] == '\t' ||
+          chars[end - 1] == '\n' ||
+          chars[end - 1] == '\r' ||
+          chars[end - 1] == '　'
+        ) {
+    end = end - 1
+  }
+  (text[start:end].to_owned(), start)
+}
+
+///|
 /// original 开头被 trim 掉的空白字符数，
 /// 用于把 trimmed 文本中的下标换算回 original 的位置。
 fn leading_blank_count(text : String) -> Int32 {
@@ -477,7 +510,7 @@ pub fn audit_amount(
     Ok(value) => value
     Err(_) => 0L
   }
-  let trimmed = uppercase.trim().to_owned()
+  let (trimmed, trim_offset) = trim_field_blanks(uppercase)
   if trimmed.length() == 0 {
     diagnostics.push(
       diagnostic(
@@ -494,7 +527,6 @@ pub fn audit_amount(
     return diagnostics
   }
   // 非法简化字：附一第一项明文禁止，直接判无法受理
-  let trim_offset = leading_blank_count(uppercase)
   for i, c in trimmed.to_array() {
     if illegal_simplified_char(c) {
       diagnostics.push(

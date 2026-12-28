@@ -1,10 +1,11 @@
 ///|
 /// 命令行工具：
-///   moon run cmd/main -- --audit "$(cat examples/tickets.csv)"
-///     批量审计票据 CSV，输出逐行诊断与汇总；
-///     有 error 行时退出码为 1，全部通过（warning 不算失败）为 0。
-///   moon run cmd/main -- --audit "<CSV文本>" --json    JSON 报告
-///   moon run cmd/main -- --audit "<CSV文本>" --compat  兼容模式
+///   moon run cmd/main -- --audit-file examples/tickets.csv
+///     批量审计票据 CSV 文件（UTF-8），输出逐行诊断与汇总；
+///     有 error 行时退出码为 1，全部通过（warning 不算失败）为 0；
+///     文件不存在/编码错误退出码为 2。
+///   moon run cmd/main -- --audit "<CSV文本>" [--json] [--compat]
+///     直接审计 CSV 文本（--audit-file 同样支持 --json/--compat）
 ///   moon run cmd/main -- 1.05 1001   批量把金额转成中文大写
 ///   moon run cmd/main -- --help      查看用法（任意位置可用）
 /// 不带参数时运行内置示例。
@@ -12,10 +13,16 @@ fn print_usage() -> Unit {
   println("票据金额与出票日期批量合规审计工具")
   println("用法：")
   println(
-    "  moon run cmd/main -- --audit \"$(cat examples/tickets.csv)\" [--json] [--compat]",
+    "  moon run cmd/main -- --audit-file examples/tickets.csv [--json] [--compat]",
   )
   println(
-    "      批量审计 CSV（表头 amount,uppercase[,date]），逐行诊断带原始行号；",
+    "      批量审计 CSV 文件（UTF-8，表头 amount,uppercase[,date]），逐行诊断带原始行号；",
+  )
+  println(
+    "      文件不存在或编码不是 UTF-8 时报错，退出码 2。",
+  )
+  println(
+    "  moon run cmd/main -- --audit \"<CSV文本>\" [--json] [--compat]  直接审计 CSV 文本",
   )
   println(
     "      有 error 行退出码 1，全部通过退出码 0（warning 不算失败）。",
@@ -63,7 +70,7 @@ fn parse_int(text : String) -> Int32 {
 }
 
 ///|
-fn main {
+async fn main {
   let args = @env.args()
   // args[0] 是程序名，其余为用户参数
   let user_args : Array[String] = []
@@ -98,6 +105,33 @@ fn main {
       println(@rmb.report_to_text(report).trim_end().to_owned())
     }
     @env.exit(if report.ok() { 0 } else { 1 })
+  } else if user_args[0] == "--audit-file" {
+    if user_args.length() < 2 {
+      println(
+        "错误：--audit-file 后面需要 CSV 文件路径，例如 --audit-file examples/tickets.csv",
+      )
+      @env.exit(2)
+    }
+    match read_audit_file(user_args[1]) {
+      Err(message) => {
+        println("错误：\{message}")
+        @env.exit(2)
+      }
+      Ok(content) => {
+        let mode = if user_args.contains("--compat") {
+          @rmb.AuditMode::Compat
+        } else {
+          @rmb.AuditMode::Strict
+        }
+        let report = @rmb.audit_csv(content, mode~)
+        if user_args.contains("--json") {
+          println(@rmb.report_to_json(report))
+        } else {
+          println(@rmb.report_to_text(report).trim_end().to_owned())
+        }
+        @env.exit(if report.ok() { 0 } else { 1 })
+      }
+    }
   } else if user_args[0] == "--date" {
     if user_args.length() < 3 {
       println("错误：--date 需要月和日，例如 --date 10 20")

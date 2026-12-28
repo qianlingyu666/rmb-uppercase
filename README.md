@@ -10,7 +10,8 @@
 
 > **使用声明**：本工具是票据复核辅助工具，不是审计鉴证，也不是法律意见；
 > 诊断结论不能替代银行受理判断，最终以银行受理为准。全部处理在本机
-> 完成，代码不含网络、文件上传逻辑（已核查源码无网络/文件 I/O 调用）；
+> 完成，代码不含网络与文件上传逻辑；库本身无文件 I/O，命令行
+> `--audit-file` 只读取用户指定的本地 CSV 文件、不写文件；
 > 仍请勿把未脱敏的真实票据数据提交到任何在线服务或公开仓库。
 
 处理流程：
@@ -45,11 +46,37 @@ println(@rmb_uppercase.report_to_text(report))
 ```
 
 工具链：MoonBit 为主要实现语言；已验证 moon 0.1.20261218 /
-moonc v1.0.0-rc3（2026-12-27 本地实测 `moon check --deny-warn` 与
-`moon test` 全过）。CI（GitHub Actions，ubuntu + windows 必过，
-macOS 独立手动/每周检查、已手动验证通过一次）使用
+moonc v1.0.0-rc3（云端与项目所有者 Windows 电脑真机均实测
+`moon check --deny-warn` 与 `moon test` 全过；PowerShell 演示
+2026-12-27 真机跑通：演示批次 9 行汇总退出码 1、全通过批次
+退出码 0、中文无乱码）。CI（GitHub Actions，ubuntu + windows
+必过，macOS 独立手动/每周检查、已手动验证通过一次）使用
 `moonbit-community/setup-moonbit` 安装最新工具链并打印
 `moon version --all`。
+
+## 安装
+
+作为库引入（**0.3.0 发布到 mooncakes 后可用**，计划
+2026-12-29 发布；发布前请克隆仓库本地运行，见下）：
+
+```bash
+moon add qianlingyu666/rmb_uppercase
+```
+
+本地运行命令行工具（需 `moon` 在 PATH 中，官方安装后位于
+`~/.moon/bin`）：
+
+```bash
+git clone https://github.com/qianlingyu666/rmb-uppercase
+cd rmb-uppercase
+moon run cmd/main -- --audit-file examples/tickets.csv --compat
+```
+
+`--audit-file <path>` 读取 UTF-8 CSV 文件审计（文件不存在或
+编码不是 UTF-8 时明确报错、退出码 2）；也可以用
+`--audit "<CSV文本>"` 直接传文本。两者都支持 `--json` 与
+`--compat`。注：指纹对输入原文计算，文件入口含文件末尾换行、
+`$(cat ...)` 文本入口不含，同一文件两种入口指纹不同，属预期行为。
 
 ## 完整演示
 
@@ -70,14 +97,14 @@ abc,人民币壹佰元整,肆月零叁拾日
 运行批量审计（兼容模式）：
 
 ```bash
-moon run cmd/main -- --audit "$(cat examples/tickets.csv)" --compat
+moon run cmd/main -- --audit-file examples/tickets.csv --compat
 ```
 
 输出：
 
 ```text
 票据金额与出票日期批量审计报告（规则集 PBOC_PAYMENT_1997，模式 compat，工具版本 0.2.0）
-校验指纹（SHA-256）：6e942d7dc5e86c525f98e04e13add54b5dd2d5751432901be9acf4eefe7227ac
+校验指纹（SHA-256）：7f9bb44d10622ddbe60ca031ce9e9f04935db58f94f6dd7004f321a983660db2
 第 2 行：通过
 第 3 行：通过
 第 4 行 [error] AMOUNT_MISMATCH（规则 AMT-01，uppercase_amount）：大小写金额不一致：小写 100.50，大写解析为 105.00；建议规范写法：人民币壹佰元伍角整；依据：《支付结算办法》第十三条：中文大写金额与阿拉伯数字必须一致
@@ -109,22 +136,21 @@ bash examples/run-demo.sh
 ```
 
 Windows PowerShell（在仓库根目录；先确保 `moon` 在 PATH 中，
-官方安装后位于 `$HOME\.moon\bin`。中文 CSV 须为 UTF-8 编码，
-PowerShell 5.1 读取无 BOM 的 UTF-8 文件可能乱码，故显式指定
-`-Encoding UTF8`，并把输出编码设为 UTF-8）：
+官方安装后位于 `$HOME\.moon\bin`，并把输出编码设为 UTF-8；
+CSV 文件须为 UTF-8 编码）：
 
 ```powershell
 $env:Path = "$HOME\.moon\bin;$env:Path"
 [Console]::OutputEncoding = [System.Text.Encoding]::UTF8
-$csv = Get-Content -Raw -Encoding UTF8 examples\audit-demo.csv
-moon run cmd/main -- --audit $csv --compat
-moon run cmd/main -- --audit $csv --compat --json
-$ok = Get-Content -Raw -Encoding UTF8 examples\tickets_ok.csv
-moon run cmd/main -- --audit $ok --compat
+moon run cmd/main -- --audit-file examples\audit-demo.csv --compat
+moon run cmd/main -- --audit-file examples\audit-demo.csv --compat --json
+moon run cmd/main -- --audit-file examples\tickets_ok.csv --compat
 ```
 
-注：PowerShell 命令按 PowerShell 语法编写，尚未在 Windows 真机
-验证（2026-12-27）；如输出乱码，先检查终端代码页是否为 UTF-8
+注：PowerShell 文本入口（`--audit $csv`）已于 2026-12-27 在
+Windows 真机验证（9 行汇总退出码 1、全通过退出码 0、中文无
+乱码）；`--audit-file` 文件入口已在云端实测，PowerShell 下
+待发布前真机复核。如输出乱码，先检查终端代码页是否为 UTF-8
 （`chcp 65001`）与 CSV 文件编码。
 
 预期要点：演示批次汇总「共 9 行，通过 3 行，警告 1 行，错误 5 行，info 提示 1 条」、
@@ -230,7 +256,7 @@ moon run cmd/main -- 1.05 1001 1234.56        # 金额转大写
 moon run cmd/main -- --csv 1.05,1001          # CSV 批量转换
 moon run cmd/main -- --date 10 20             # 出票日期大写
 moon run cmd/main -- --help                   # 用法（任意位置可用）
-moon test                                     # 40 组测试
+moon test                                     # 46 组测试
 ```
 
 ## 转换约定（底层）
@@ -246,7 +272,14 @@ moon test                                     # 40 组测试
 - `rmb_uppercase.mbt` / `parse.mbt` / `format.mbt` / `validate.mbt` / `batch.mbt`：底层转换与校验
 - `cmd/main/main.mbt`：命令行工具
 - `examples/`：可复现的审计示例数据（`tickets.csv` / `tickets_ok.csv`）与端到端演示（`audit-demo.csv` + `run-demo.sh`，说明见 `examples/README.md`）
-- `rmb_uppercase_test.mbt` / `audit_test.mbt`：40 组测试（转换边界、500 组往返性质、审计业务样本、零省略边界、日期边界、CSV 文件级错误与解析边界、诊断定位、规则 ID、指纹向量、反模式提示）
+- `rmb_uppercase_test.mbt` / `audit_test.mbt` / `quality_test.mbt` /
+  `legal_cases_test.mbt`：46 组测试（转换边界、500 组往返性质、审计
+  业务样本、零省略边界、日期闰年与 CSV 极端边界、诊断定位、规则 ID、
+  指纹向量、反模式提示、JSON 语义断言、演示快照、法规样本集）
+- `docs/LEGAL-CASES.md`：39 条独立法规样本集（A 官方原文例子 /
+  B 条文派生 / C 工具规则 / D 待裁定），执行结果见
+  `docs/LEGAL-CASES-RESULTS.md`，期望变更记录见
+  `docs/GOLDEN-CHANGELOG.md`；验收对照表见 `docs/ACCEPTANCE.md`
 
 ## 许可证
 

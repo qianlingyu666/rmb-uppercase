@@ -3,4 +3,22 @@ import {
   "moonbitlang/core/env",
 }
 
+#cfg(any(target="js", target="wasm-gc"))
+import {
+  "moonbitlang/core/async",
+}
+
+#cfg(any(target="native", target="wasm"))
+import {
+  "moonbitlang/core/async/fs",
+  "moonbitlang/core/encoding/utf8",
+}
+
 pkgtype(kind: "executable")
+
+options(
+  targets: {
+    "file_read.mbt": [ "native", "wasm" ],
+    "file_read_stub.mbt": [ "js", "wasm-gc" ],
+  },
+)

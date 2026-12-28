@@ -72,8 +72,15 @@ D 待裁定 4），35 条手写期望断言全一致、0 不一致；D 层只记
 
 ### 克隆验证
 
-（12-28 质量批推送后填写：全新克隆目录、命令与结果。
-12-30 自检批对正式发布版再做第二次。）
+2026-12-28 质量批推送后（远程 main 1e8429f），从 GitHub
+全新克隆到临时目录，按 README 命令实跑：
+`moon check --deny-warn` 通过、`moon test` 46/46 全过、
+`moon build` 成功、`python3 scripts/check_consistency.py`
+通过、`--audit-file examples/tickets.csv --compat` 汇总
+「共 7 行，通过 3 行，警告 1 行，错误 3 行」退出码 1（与
+README 预期一致）、`bash examples/run-demo.sh` 三段退出码
+1/1/0 与汇总均与 examples/README.md 预期一致。
+12-30 自检批对正式发布版再做第二次。
 
 ### 发布放行门槛（12-29 发布前）
 

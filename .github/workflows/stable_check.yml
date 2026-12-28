@@ -32,6 +32,14 @@ jobs:
       - name: moon check
         run: moon check --deny-warn
 
+      - name: moon build
+        run: moon build
+
+      - name: consistency check (version / rule IDs / legal cases)
+        shell: bash
+        run: |
+          python3 scripts/check_consistency.py || python scripts/check_consistency.py
+
       - name: format diff
         run: |
           moon fmt

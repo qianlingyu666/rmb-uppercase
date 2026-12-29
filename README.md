@@ -103,8 +103,8 @@ moon run cmd/main -- --audit-file examples/tickets.csv --compat
 输出：
 
 ```text
-票据金额与出票日期批量审计报告（规则集 PBOC_PAYMENT_1997，模式 compat，工具版本 0.2.0）
-校验指纹（SHA-256）：7f9bb44d10622ddbe60ca031ce9e9f04935db58f94f6dd7004f321a983660db2
+票据金额与出票日期批量审计报告（规则集 PBOC_PAYMENT_1997，模式 compat，工具版本 0.3.0）
+校验指纹（SHA-256，算法版本 2）：bbbba6bc72020053cdd73feb386bd22c8bc218fd4bfb6c0b5a1f3d44b4cd14e0
 第 2 行：通过
 第 3 行：通过
 第 4 行 [error] AMOUNT_MISMATCH（规则 AMT-01，uppercase_amount）：大小写金额不一致：小写 100.50，大写解析为 105.00；建议规范写法：人民币壹佰元伍角整；依据：《支付结算办法》第十三条：中文大写金额与阿拉伯数字必须一致
@@ -116,11 +116,11 @@ moon run cmd/main -- --audit-file examples/tickets.csv --compat
 汇总：共 7 行，通过 3 行，警告 1 行，错误 3 行，info 提示 1 条
 ```
 
-退出码：有 error 行时为 1，全部通过（warning 不算失败）为 0，参数错误为 2，可直接接入脚本与流水线。`--json` 输出机器可读报告（含 `tool`、`version`、`rule_profile`、`mode`、校验指纹、汇总与逐行诊断，字段顺序固定、确定性输出，同样的输入产生逐字节一致的报告）。
+退出码：有 error 行时为 1，全部通过（warning 不算失败）为 0，参数/文件错误为 2，可直接接入脚本与流水线；加 `--fail-on-warning` 时有 warning 行退出码也为 1（info 提示不影响，开关只改退出码、不改汇总计数与 severity，退出码 1 时 JSON 仍完整输出）。未知参数、重复开关、缺少参数值一律报错退出码 2，不静默忽略。`--json` 输出机器可读报告（含 `tool`、`version`、`rule_profile`、`mode`、`fingerprint_algorithm`、`fingerprint_version`、校验指纹、汇总与逐行诊断，字段顺序固定、确定性输出，同样的输入产生逐字节一致的报告）。
 
 每条诊断带**规则 ID**（如 `AMT-01` 大小写一致、`AMT-02A` 缺人民币字样、`AMT-04B` 必填零省略、`DATE-01` 出票日期防变造前缀），可按编号在 [RULES.md](RULES.md) 规则矩阵中回溯判定依据与法规出处；CSV 结构等工具规则单独编号并注明非法规条文，不伪造出处。
 
-报告带**跨字段校验指纹**：对输入 CSV 原文 + 审计模式 + 规则集标识计算 SHA-256（自实现，标准向量验证），文本与 JSON 报告均输出。同输入同模式指纹一致，输入改一字或换模式指纹即变，用于对账留痕、二次抽检时证明报告与输入对应。它只是内容校验指纹，不是数字签名，不证明来源身份。
+报告带**跨字段校验指纹**（算法版本 `fingerprint_version=2`，与工具版本分开演进）：对算法版本 + 工具版本 + 规则集标识 + 审计模式 + 输入 CSV 原文计算 SHA-256（自实现，标准向量验证；字段长度前缀编码，规范见 [RULES.md](RULES.md)「校验指纹」），文本与 JSON 报告均输出。CSV 原文逐字参与：BOM、CRLF/LF、末尾换行有无都会改变指纹，不做隐式规范化。同输入同模式同版本指纹一致，任一变化指纹即变，用于对账留痕、二次抽检时证明报告与输入对应；完整留痕键为「指纹 + 工具版本 + rule_profile」并另记 `fingerprint_version`。它只是内容校验指纹，不是数字签名，不证明来源身份。
 
 CSV 格式：首行表头 `amount,uppercase[,date]`（也接受中文表头 `金额,大写金额,出票日期`）；解析按 RFC 4180 常用子集，接受 UTF-8 BOM、CRLF 换行，双引号字段可含逗号/换行且 `` 转义双引号，引号未闭合等结构错误逐行诊断不静默错解析；空行跳过但行号按原始行号计（多行字段按起始行）；坏行只产生本行诊断，不拖垮整批（失败隔离）。
 
@@ -219,6 +219,9 @@ pub fn audit_date(text : String, mode? : AuditMode) -> Array[Diagnostic]
 pub fn audit_csv(content : String, mode? : AuditMode) -> AuditReport
 pub fn report_to_text(report : AuditReport) -> String
 pub fn report_to_json(report : AuditReport) -> String
+
+// 退出码契约：error 恒 1；warning 默认 0、fail_on_warning=true 时 1；info 不影响
+pub fn AuditReport::exit_code(self : AuditReport, fail_on_warning? : Bool) -> Int32
 ```
 
 诊断类型 `Diagnostic` 字段：`code`（稳定错误代码，如 `AMOUNT_MISMATCH`、`INVALID_AMOUNT`、`MISSING_RMB_PREFIX`、`AMOUNT_FORMAT_NONCOMPLIANT`、`INVALID_DATE`、`DATE_FORMAT_NONCOMPLIANT`、`LEGAL_VARIANT_ACCEPTED`、`CSV_FORMAT`、`CSV_ROW_FORMAT`、`EMPTY_FIELD`、`DUPLICATE_ROW`、`ROUND_AMOUNT_CONCENTRATION`、`SUSPECTED_UNIT_SHIFT`、`SUSPECTED_MONTH_DAY_SWAP`）、`rule_id`（命中的审计规则编号，如 `AMT-01`、`DATE-01`、`CSV-01`，一项检查一个编号，矩阵见 RULES.md）、`legacy_rule_id`（规则拆分前的旧编号：`AMT-04A1`/`AMT-04A2` 的旧编号为 `AMT-04A`、`PAT-04` 的旧编号为 `PAT-03`，未拆分规则为空字符串，JSON 报告中为 `null`）、`severity`（`Error`/`Warning`/`Info`）、`field`、`original`、`position`（出错字符在 `original` 中的位置，从 1 开始、中文按字计；缺字类问题指向应插入处；无法定位到单字时为 -1，JSON 中为 `null`）、`message`、`suggestion`、`rule`。模式 `AuditMode` 为 `Strict`（默认）或 `Compat`。
@@ -256,8 +259,9 @@ pub fn validate_batch(amounts : Array[String]) -> (Int32, (String, String)?)
 moon run cmd/main -- 1.05 1001 1234.56        # 金额转大写
 moon run cmd/main -- --csv 1.05,1001          # CSV 批量转换
 moon run cmd/main -- --date 10 20             # 出票日期大写
-moon run cmd/main -- --help                   # 用法（任意位置可用）
-moon test                                     # 46 组测试
+moon run cmd/main -- --help                   # 用法（任意位置可用，不绕过参数错误）
+moon run cmd/main -- --version                # 工具版本
+moon test                                     # 50 组测试
 ```
 
 ## 转换约定（底层）
@@ -269,18 +273,39 @@ moon test                                     # 46 组测试
 - `compliance.mbt`：金额合规审计层（三层判断、双模式、结构化诊断）
 - `date.mbt`：出票日期大写生成与校验（防变造规则、闰年）
 - `audit.mbt`：CSV 批量审计、失败隔离、文本/JSON 报告
-- `fingerprint.mbt`：SHA-256 自实现与跨字段校验指纹（输入原文 + 模式 + 规则集）
+- `fingerprint.mbt`：SHA-256 自实现与跨字段校验指纹（算法版本 + 工具版本 + 规则集 + 模式 + 输入原文，长度前缀编码）
 - `rmb_uppercase.mbt` / `parse.mbt` / `format.mbt` / `validate.mbt` / `batch.mbt`：底层转换与校验
 - `cmd/main/main.mbt`：命令行工具
 - `examples/`：可复现的审计示例数据（`tickets.csv` / `tickets_ok.csv`）与端到端演示（`audit-demo.csv` + `run-demo.sh`，说明见 `examples/README.md`）
 - `rmb_uppercase_test.mbt` / `audit_test.mbt` / `quality_test.mbt` /
-  `legal_cases_test.mbt`：46 组测试（转换边界、500 组往返性质、审计
-  业务样本、零省略边界、日期闰年与 CSV 极端边界、诊断定位、规则 ID、
-  指纹向量、反模式提示、JSON 语义断言、演示快照、法规样本集）
+  `legal_cases_test.mbt` / `fingerprint_wbtest.mbt`：50 组测试（转换边界、
+  500 组往返性质、审计业务样本、零省略边界、日期闰年与 CSV 极端边界、
+  诊断定位、规则 ID、指纹固定向量、反模式提示、JSON 语义断言、
+  退出码契约矩阵、演示快照、法规样本集）
+- `scripts/check_consistency.py`：发布前版本/指纹 golden/测试组数/
+  规则 ID/法规样本一致性自动检查（自测 `scripts/test_check_consistency.py`）；
+  `scripts/test_cli.py`：CLI 退出码与参数契约实跑测试
 - `docs/LEGAL-CASES.md`：39 条独立法规样本集（A 官方原文例子 /
   B 条文派生 / C 工具规则 / D 待裁定），执行结果见
   `docs/LEGAL-CASES-RESULTS.md`，期望变更记录见
   `docs/GOLDEN-CHANGELOG.md`；验收对照表见 `docs/ACCEPTANCE.md`
+
+## 验证边界（如实标注）
+
+- **未经真实财务工作流验证**：本工具尚未在真实票据批次与真实财务
+  复核流程中使用验证；演示与测试样本均为脱敏人工构造。定位为
+  赛事验收/发布包与复核辅助，不声称已在真实财务场景落地。
+- 法规样本集共 39 条，分母公开：A 官方原文例子 6 / B 条文派生 18 /
+  C 工具规则 11 / D 待裁定 4（见 [docs/LEGAL-CASES.md](docs/LEGAL-CASES.md)）。
+  证明力分三档：A 档期望直接来自附一原文例子，证明力最强；B 档由
+  条文文字推导，取决于对条文的理解；C 档只证明工具规则自洽，
+  非法规条文。D 档 4 条期望留空、不作判定断言，不计入证明力。
+  有断言的 35 条（A6+B18+C11）与手写期望一致，不声称法规解释
+  正确率 100%。
+- 法规版本：2024 年中国人民银行令〔2024〕第1号修改《支付结算办法》
+  仅删除第一百二十五条、第一百九十二条第二款、第一百九十七条，
+  未涉及第十三条与附一（证据与官方来源见 [RULES.md](RULES.md)
+  「法规版本说明」）。
 
 ## 许可证
 

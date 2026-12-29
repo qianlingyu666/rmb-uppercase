@@ -1,6 +1,6 @@
 name = "qianlingyu666/rmb_uppercase"
 
-version = "0.2.0"
+version = "0.3.0"
 
 readme = "README.md"
 

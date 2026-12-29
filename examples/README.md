@@ -36,6 +36,10 @@ moon run cmd/main -- --audit-file examples/tickets_ok.csv --compat
 
 ## 预期输出要点
 
+工具版本 0.3.0、指纹算法版本 2。`audit-demo.csv`（兼容模式、
+文件入口含末尾换行）校验指纹：
+`cbaa38e5f6ce4fea50976ef6c33086011a8dfb9bd759f15adc514afe8eaf6fc4`。
+
 - 文本报告汇总行：`汇总：共 9 行，通过 3 行，警告 1 行，错误 5 行，info 提示 1 条`，
   退出码 **1**（有 error 行）。
 - JSON 报告与文本报告指纹一致（同一输入 + 同一模式的 SHA-256 校验指纹），

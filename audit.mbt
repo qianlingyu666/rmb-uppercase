@@ -18,7 +18,7 @@
 
 ///|
 /// 工具版本，写入 JSON 报告。
-pub let tool_version : String = "0.2.0"
+pub let tool_version : String = "0.3.0"
 
 ///|
 /// 一行票据的审计结果。row 为原始行号（表头为第 1 行）。
@@ -43,13 +43,16 @@ pub struct RowAudit {
 /// 不并入通过/警告/错误行汇总，也不影响退出码；
 /// mode 为审计模式标识（strict/compat）；
 /// fingerprint 为跨字段校验指纹（SHA-256，见 fingerprint.mbt），
-/// 对输入 CSV 原文 + 审计模式 + 规则集计算，
-/// 用于对账留痕与二次抽检时核对报告与输入是否对应；
-/// 它不是数字签名，不证明来源身份。
+/// 对算法版本 + 工具版本 + 规则集 + 审计模式 + 输入 CSV 原文
+/// 计算，用于对账留痕与二次抽检时核对报告与输入是否对应；
+/// fingerprint_version 为指纹算法版本（与工具版本分开演进）；
+/// 完整留痕键为「指纹 + 工具版本 + rule_profile」并另记
+/// fingerprint_version。它不是数字签名，不证明来源身份。
 #derive(Debug)
 pub struct AuditReport {
   mode : String
   fingerprint : String
+  fingerprint_version : Int32
   rows : Array[RowAudit]
   batch_diagnostics : Array[Diagnostic]
   info_count : Int32
@@ -257,6 +260,7 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
     return {
       mode: mode.to_string(),
       fingerprint: audit_fingerprint(content, mode~),
+      fingerprint_version,
       rows,
       batch_diagnostics: [],
       info_count: 0,
@@ -293,6 +297,7 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
     return {
       mode: mode.to_string(),
       fingerprint: audit_fingerprint(content, mode~),
+      fingerprint_version,
       rows,
       batch_diagnostics: [],
       info_count: 0,
@@ -392,6 +397,7 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
   {
     mode: mode.to_string(),
     fingerprint: audit_fingerprint(content, mode~),
+    fingerprint_version,
     rows,
     batch_diagnostics,
     info_count: count_info(rows, batch_diagnostics),
@@ -409,13 +415,34 @@ pub fn AuditReport::ok(self : AuditReport) -> Bool {
 }
 
 ///|
+/// CLI 退出码契约：有 error 行返回 1；无 error 时返回 0，
+/// 除非 `fail_on_warning=true` 且有 warning 行，此时也返回 1
+/// （供流水线把 warning 当失败门禁）。info 提示永远不影响
+/// 退出码。本函数只决定退出码，不改变报告的汇总计数与
+/// 诊断 severity；参数/文件错误由 CLI 返回 2，不经此函数。
+pub fn AuditReport::exit_code(
+  self : AuditReport,
+  fail_on_warning~ : Bool = false,
+) -> Int32 {
+  if self.error_rows > 0 {
+    1
+  } else if fail_on_warning && self.warning_rows > 0 {
+    1
+  } else {
+    0
+  }
+}
+
+///|
 /// 人类可读的审计报告：逐行诊断 + 汇总。
 pub fn report_to_text(report : AuditReport) -> String {
   let buf = StringBuilder()
   buf.write_string(
     "票据金额与出票日期批量审计报告（规则集 \{rule_profile}，模式 \{report.mode}，工具版本 \{tool_version}）\n",
   )
-  buf.write_string("校验指纹（SHA-256）：\{report.fingerprint}\n")
+  buf.write_string(
+    "校验指纹（SHA-256，算法版本 \{report.fingerprint_version}）：\{report.fingerprint}\n",
+  )
   for row in report.rows {
     if row.diagnostics.length() == 0 {
       buf.write_string("第 \{row.row} 行：通过\n")
@@ -493,7 +520,7 @@ pub fn report_to_json(report : AuditReport) -> String {
   buf.write_string("\",\"mode\":\"")
   buf.write_string(report.mode)
   buf.write_string(
-    "\",\"fingerprint_algorithm\":\"SHA-256\",\"fingerprint\":\"",
+    "\",\"fingerprint_algorithm\":\"SHA-256\",\"fingerprint_version\":\{report.fingerprint_version},\"fingerprint\":\"",
   )
   buf.write_string(report.fingerprint)
   buf.write_string(

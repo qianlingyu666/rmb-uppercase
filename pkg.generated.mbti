@@ -18,11 +18,15 @@ pub fn audit_date_in_year(Int32, String, mode? : AuditMode) -> Array[Diagnostic]
 
 pub fn audit_fingerprint(String, mode? : AuditMode) -> String
 
+pub fn audit_fingerprint_v1(String, mode? : AuditMode) -> String
+
 pub fn audit_ticket(String, String, date_uppercase? : String, mode? : AuditMode) -> Array[Diagnostic]
 
 pub fn date_to_uppercase(Int32, Int32) -> Result[String, String]
 
 pub fn date_to_uppercase_in_year(Int32, Int32, Int32) -> Result[String, String]
+
+pub let fingerprint_version : Int32
 
 pub fn format_grouped(String) -> Result[String, String]
 
@@ -70,6 +74,7 @@ pub fn AuditMode::to_string(Self) -> String
 pub struct AuditReport {
   mode : String
   fingerprint : String
+  fingerprint_version : Int32
   rows : Array[RowAudit]
   batch_diagnostics : Array[Diagnostic]
   info_count : Int32
@@ -78,6 +83,7 @@ pub struct AuditReport {
   warning_rows : Int32
   error_rows : Int32
 }
+pub fn AuditReport::exit_code(Self, fail_on_warning? : Bool) -> Int32
 pub fn AuditReport::ok(Self) -> Bool
 
 #derive(@debug.Debug)

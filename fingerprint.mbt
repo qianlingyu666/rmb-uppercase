@@ -142,10 +142,67 @@ pub fn AuditMode::to_string(self : AuditMode) -> String {
 }
 
 ///|
-/// 批量审计校验指纹：SHA-256（版本化域分隔头 +
-/// 规则集 + 审计模式 + CSV 原文）。
-/// 同输入、同模式、同规则集指纹一致；任一变化指纹即变。
+/// 指纹算法版本，写入文本与 JSON 报告（`fingerprint_version`），
+/// 与工具版本 `tool_version` 分开演进：编码规则变化时递增本版本，
+/// 工具升版不必然改变算法版本。当前为 2（0.3.0 起）；
+/// 版本 1 为 0.3.0 之前未发布版本的编码，见 `audit_fingerprint_v1`。
+pub let fingerprint_version : Int32 = 2
+
+///|
+/// 长度前缀编码：十进制 UTF-8 字节数 + ":" + 原文。
+/// 字段按此编码后拼接不存在边界歧义（解析时先读长度、
+/// 再按字节数取字段），字段内容含 ":"、换行或形似头部的
+/// 文本也不会与相邻字段混淆。
+fn length_prefixed(field : String) -> String {
+  "\{utf8_bytes(field).length()}:" + field
+}
+
+///|
+/// 指纹原像（preimage）规范编码，字段顺序固定：
+/// 域分隔头 "rmb-uppercase/audit-fingerprint\n" 之后依次为
+/// 算法版本、工具版本、规则集、审计模式、CSV 原文，
+/// 每字段长度前缀编码（见 `length_prefixed`），全部按
+/// UTF-8 编码后计算 SHA-256。CSV 原文逐字参与：
+/// BOM、CRLF/LF、末尾换行有无都会改变指纹，不做任何
+/// 隐式规范化（与 CSV 解析接受 BOM/CRLF 是两回事：
+/// 解析宽容，指纹对原文敏感）。
+fn encode_fingerprint_fields(fields : Array[String]) -> String {
+  let buf = StringBuilder()
+  buf.write_string("rmb-uppercase/audit-fingerprint\n")
+  for field in fields {
+    buf.write_string(length_prefixed(field))
+  }
+  buf.to_string()
+}
+
+///|
+/// 批量审计校验指纹（算法版本 2）：SHA-256（域分隔头 +
+/// 算法版本 + 工具版本 + 规则集 + 审计模式 + CSV 原文，
+/// 字段长度前缀编码，规范见 `encode_fingerprint_fields`）。
+/// 同输入、同模式、同工具版本指纹一致；任一变化指纹即变。
+/// 完整留痕键为「指纹 + 工具版本 + rule_profile」，
+/// 并另记 `fingerprint_version`；单看指纹不能反推版本。
 pub fn audit_fingerprint(
+  content : String,
+  mode~ : AuditMode = Strict,
+) -> String {
+  sha256_hex(
+    encode_fingerprint_fields([
+      fingerprint_version.to_string(),
+      tool_version,
+      rule_profile,
+      mode.to_string(),
+      content,
+    ]),
+  )
+}
+
+///|
+/// 指纹算法版本 1（0.3.0 之前未发布版本的编码：域分隔头 +
+/// rule_profile + mode + CSV 原文，换行分隔、无工具版本）。
+/// 仅保留用于验证旧报告的指纹（迁移核对），新报告一律用
+/// `audit_fingerprint`（版本 2）；旧期望值不随升版改动。
+pub fn audit_fingerprint_v1(
   content : String,
   mode~ : AuditMode = Strict,
 ) -> String {

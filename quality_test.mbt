@@ -180,7 +180,14 @@ test "JSON 语义断言：解析 report_to_json 后逐字段核对" {
   }
   // 顶层字段
   assert_eq(json_string(parsed, "tool"), "rmb-uppercase")
+  assert_eq(json_string(parsed, "version"), "0.3.0")
   assert_eq(json_string(parsed, "version"), @rmb_uppercase.tool_version)
+  // fingerprint_version 为整数 2（算法版本，与工具版本分开演进）
+  assert_eq(json_int(parsed, "fingerprint_version"), 2)
+  assert_eq(
+    json_int(parsed, "fingerprint_version"),
+    @rmb_uppercase.fingerprint_version,
+  )
   assert_eq(json_string(parsed, "rule_profile"), "PBOC_PAYMENT_1997")
   assert_eq(json_string(parsed, "mode"), "compat")
   assert_eq(json_string(parsed, "fingerprint_algorithm"), "SHA-256")
@@ -241,10 +248,11 @@ test "JSON 语义断言：解析 report_to_json 后逐字段核对" {
 
 ///|
 test "演示快照：audit-demo.csv 汇总与诊断序列防漂移" {
-  // 与 examples/audit-demo.csv 逐字一致（无末尾换行，与
-  // run-demo.sh 的 $(cat ...) 口径相同）；改演示数据或判定
-  // 语义时本测试会失败，须同步更新 README/examples 说明。
-  // 升版本（0.3.0）只改 version 字段，指纹不含版本号、不受影响。
+  // 与 examples/audit-demo.csv 逐字一致（含文件末尾换行，
+  // 与 run-demo.sh 的 --audit-file 口径相同）；改演示数据或
+  // 判定语义时本测试会失败，须同步更新 README/examples 说明。
+  // 指纹期望值由独立实现（Python hashlib，按 RULES.md 指纹
+  // 规范编码）预先算出固定，不由被测函数生成。
   let csv = "amount,uppercase,date\n" +
     "1001,人民币壹仟零壹元整,零壹月壹拾伍日\n" +
     "1680.32,人民币壹仟陆佰捌拾元零叁角贰分,零壹拾月零贰拾日\n" +
@@ -254,7 +262,7 @@ test "演示快照：audit-demo.csv 汇总与诊断序列防漂移" {
     "abc,人民币壹佰元整,肆月零叁拾日\n" +
     "500,人民币伍佰元整\n" +
     ",人民币伍佰元整,零壹月零壹日\n" +
-    "250,人民币贰佰伍拾元整,壹拾贰月零叁拾日"
+    "250,人民币贰佰伍拾元整,壹拾贰月零叁拾日\n"
   let report = @rmb_uppercase.audit_csv(
     csv,
     mode=@rmb_uppercase.AuditMode::Compat,
@@ -267,7 +275,7 @@ test "演示快照：audit-demo.csv 汇总与诊断序列防漂移" {
   assert_true(!report.ok())
   assert_eq(
     report.fingerprint,
-    "523f6dd0b83543e6f7f6dadd2ea7cf5c1bce7746668c158e112428c1ea4686a7",
+    "cbaa38e5f6ce4fea50976ef6c33086011a8dfb9bd759f15adc514afe8eaf6fc4",
   )
   let sigs : Array[String] = []
   for row in report.rows {
@@ -295,4 +303,58 @@ test "演示快照：audit-demo.csv 汇总与诊断序列防漂移" {
   assert_eq(ok_report.total, 2)
   assert_eq(ok_report.passed, 2)
   assert_true(ok_report.ok())
+}
+
+///|
+test "退出码契约：severity 组合与 strict/compat 交叉矩阵" {
+  // 每行：(CSV, 模式, 默认退出码, --fail-on-warning 退出码)。
+  // 契约：error 恒 1；只有 warning 默认 0、严格门禁 1；
+  // info 永不影响；开关只改退出码，不改汇总与 severity。
+  let header = "amount,uppercase\n"
+  let pass_row = "1001,人民币壹仟零壹元整\n"
+  let info_row = "100,人民币壹佰圆整\n" // compat 合法变体 info；strict warning
+  let warning_row = "1.05,人民币壹元伍分\n" // compat warning；strict error
+  let error_row = "100.50,人民币壹佰零伍元整\n" // 两模式 error
+  let prefix_row = "1001,壹仟零壹元整\n" // 缺人民币：strict error / compat warning
+  let cases : Array[(String, @rmb_uppercase.AuditMode, Int32, Int32)] = [
+    (header + pass_row, Strict, 0, 0),
+    (header + info_row, Compat, 0, 0),
+    (header + warning_row, Compat, 0, 1),
+    (header + info_row, Strict, 0, 1),
+    (header + error_row, Strict, 1, 1),
+    (header + error_row, Compat, 1, 1),
+    (header + warning_row + error_row, Compat, 1, 1),
+    (header + info_row + warning_row, Compat, 0, 1),
+    (header + info_row + error_row, Compat, 1, 1),
+    (header + prefix_row, Strict, 1, 1),
+    (header + prefix_row, Compat, 0, 1),
+    // 批量不提前中断：warning 行在前、error 行在后仍逐行审计
+    (header + warning_row + pass_row + error_row, Compat, 1, 1),
+    // 空 CSV：文件级 error，退出码 1（JSON 完整性见 CLI 测试）
+    ("", Strict, 1, 1),
+    (header, Strict, 0, 0),
+  ]
+  for case in cases {
+    let (csv, mode, expected, expected_strict) = case
+    let report = @rmb_uppercase.audit_csv(csv, mode~)
+    assert_eq(report.exit_code(), expected)
+    assert_eq(report.exit_code(fail_on_warning=true), expected_strict)
+    // ok() 语义不变：只看 error 行
+    assert_eq(report.ok(), expected == 0)
+  }
+  // 开关不改变汇总计数与 severity：同一报告两种退出码下
+  // JSON 逐字节一致，warning 不升级为 error
+  let warning_report = @rmb_uppercase.audit_csv(
+    header + warning_row,
+    mode=Compat,
+  )
+  assert_eq(warning_report.warning_rows, 1)
+  assert_eq(warning_report.error_rows, 0)
+  assert_eq(
+    diag_sig(warning_report.rows[0].diagnostics),
+    "AMT-04B:AMOUNT_FORMAT_NONCOMPLIANT:warning",
+  )
+  let json = @rmb_uppercase.report_to_json(warning_report)
+  assert_true(json.contains("\"warning_rows\":1"))
+  assert_true(json.contains("\"error_rows\":0"))
 }

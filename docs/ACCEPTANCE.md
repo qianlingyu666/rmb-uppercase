@@ -1,8 +1,9 @@
-# 验收报告（主体，2026-12-28 质量批）
+# 验收报告（2026-12-28 质量批主体，2026-12-29 发布批更新）
 
 对照 MoonBit 线上黑客松 12 月赛官方验收标准逐项给出证据。
-最终版本号、commit、mooncakes 发布链接与截图由 12-30 自检批
-在本文件更新；在此之前标「待发布批/自检批」的项目不算已完成。
+版本号已定版 0.3.0；mooncakes 发布链接、tag/Release 与
+注册表消费者验证在正式发布后补记，未补记前不算已完成；
+12-30 自检批对正式发布版做克隆复验。
 
 工具链：moon 0.1.20261218 / moonc v1.0.0-rc3（云端实测；
 项目所有者 Windows 电脑同为 moonc v1.0.0-rc3）。
@@ -17,10 +18,10 @@
 | 项目结构 | 已满足 | 库（根目录 *.mbt）+ CLI（cmd/main）+ examples + docs + scripts，README 项目结构节逐项说明 |
 | 核心功能 | 已满足 | CSV 批量审计：大小写一致性、填写合规、出票日期防变造、逐行诊断（行号/字段/字符位置/错误代码/规则 ID/严重程度/建议写法/法规依据）、文本与 JSON 报告、SHA-256 指纹、退出码 0/1/2；CLI `--audit-file` 文件入口与 `--audit` 文本入口 |
 | README 可复现 | 已满足（发布后复核） | 安装节、完整演示（输入/命令/预期输出/退出码）、PowerShell 命令；干净环境克隆实跑见下「克隆验证」 |
-| CI 覆盖检查/构建/测试 | 部分满足 | 主 CI ubuntu+windows 必过（moon check --deny-warn、format diff、moon test --target all、release 测试、CLI 示例），已全绿；macOS 独立手动/每周 workflow 已手动验证通过一次；`moon build` 与 `scripts/check_consistency.py` 两步待加入 workflow（推送权限限制，见下） |
+| CI 覆盖检查/构建/测试 | 已满足 | 主 CI ubuntu+windows 必过（moon check --deny-warn、moon build、scripts/check_consistency.py、format diff、moon test --target all、release 测试、CLI 示例），已全绿；macOS 独立手动/每周 workflow 已手动验证通过一次 |
 | 可运行示例 | 已满足 | examples/audit-demo.csv + run-demo.sh：文本报告、JSON 报告、全通过对照，退出码 1/1/0；PowerShell 文本入口 2026-12-27 真机跑通 |
-| 完整测试 | 已满足 | 46 组测试全过（见下证据表）；`moon check --deny-warn` 四目标（wasm/wasm-gc/native/js）警告清零 |
-| 发布 mooncakes.io | 待发布批 | 账号已注册登录、publish --dry-run 已通过（Server 202）；0.3.0 正式发布计划 2026-12-29，发布后补链接与注册表消费者验证 |
+| 完整测试 | 已满足 | 50 组测试全过（见下证据表，含指纹固定向量与退出码契约矩阵）；`moon check --deny-warn` 警告清零；CLI 契约实跑 `scripts/test_cli.py` |
+| 发布 mooncakes.io | 待所有者登录发布 | 0.3.0 发布前检查完成（升版、指纹 v2、--fail-on-warning、一致性 A 层自动检查）；账号 qianlingyu666 已注册、publish --dry-run 此前已通过（Server 202）；正式发布需所有者登录配合，发布后补链接、tag/Release 与注册表消费者验证（C 层对账） |
 | OSI 许可证 | 已满足 | MIT，LICENSE 文件在仓库根目录，moon.mod license = "MIT" |
 
 ## 证据表
@@ -45,7 +46,7 @@ D 待裁定 4），35 条手写期望断言全一致、0 不一致；D 层只记
 
 ### 变异测试（手工 5 个定向变异，2026-12-28）
 
-方法：临时改一处判定逻辑，跑 `moon test`（46 组），确认样本集
+方法：临时改一处判定逻辑，跑 `moon test`（当时 46 组），确认样本集
 与既有测试能抓到后立即还原；变异代码不提交。
 
 | mutation_id | 改动规则 | 预期失败样本 | 实际结果 | 命令 | commit |
@@ -56,7 +57,7 @@ D 待裁定 4），35 条手写期望断言全一致、0 不一致；D 层只记
 | M4 | 删除日期防变造前缀诊断 | B16、B17 | 抓到：法规样本 B16 首个失败，另 4 组失败（共 5 组） | moon test | 同上 |
 | M5 | 取消非法日期判断（valid_date 不查月天数） | C03、C04 | 抓到：法规样本 C03、C04 均失败，另 6 组失败（共 8 组） | moon test | 同上 |
 
-5/5 变异被抓获，还原后 46 组全过。
+5/5 变异被抓获，还原后当时 46 组全过（发布批增至 50 组）。
 
 ### CI 状态
 
@@ -64,11 +65,8 @@ D 待裁定 4），35 条手写期望断言全一致、0 不一致；D 层只记
   必过，已全绿（12-26 拆分后）。
 - macOS（.github/workflows/macos_check.yml）：手动 + 每周定时，
   已手动验证通过一次；不掩盖未跑状态（未用 continue-on-error）。
-- 待办：主 CI 增加 `moon build` 与
-  `python scripts/check_consistency.py` 两步。云端推送凭证
-  （fine-grained PAT）无 workflow 权限，该改动留待项目所有者
-  电脑推送（计划 2026-12-29 发布批），在此之前 CI 不含这两步，
-  本地已实跑通过（见克隆验证）。
+- `moon build` 与 `scripts/check_consistency.py` 两步已加入
+  主 CI（2026-12-28 经所有者电脑推送），本地实跑通过。
 
 ### 克隆验证
 
@@ -87,16 +85,18 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 | 门槛 | 状态 |
 | --- | --- |
 | 法规样本无未解释差异 | 满足：35/35 一致，D 层 4 条已记录待裁定 |
-| 关键边界测试通过 | 满足：46 组全过，含闰年世纪规则、CSV 极端行、JSON 语义、演示快照 |
+| 关键边界测试通过 | 满足：50 组全过，含闰年世纪规则、CSV 极端行、JSON 语义、演示快照、指纹固定向量（BOM/CRLF/末尾换行/拼接歧义对）、退出码矩阵 |
 | 无 P0/P1 未解决问题 | 满足（已知问题：CI 两步待推、PowerShell --audit-file 待真机复核，均非阻断且已排期） |
-| 版本号与公开 API 冻结 | 待发布批：0.3.0 升版与 API 冻结在 12-29 执行，升版后同步指纹/快照说明（指纹不含版本号） |
+| 版本号与公开 API 冻结 | 满足：0.3.0 已升版，五处版本一致性自动检查；指纹算法版本 2 纳入工具版本，演示快照同步重生成；API 冻结，发布后质量冻结线见 docs/PUBLISHING.md |
 | 消费者项目能构建 | 部分满足：本地成员消费者已验证（docs/PUBLISHING.md）；注册表消费者待发布后验证 |
-| README/CHANGELOG/PUBLISHING 发布前定稿冻结 | 待发布批定稿 |
+| README/CHANGELOG/PUBLISHING 发布前定稿冻结 | 满足：发布批定稿（B 层人工复核）；README 安装节「发布后可用」措辞在正式发布后更新 |
 
 ## 已知限制（如实记录）
 
-- 法规后续修改文本未逐条核对（RULES.md 法规版本说明），
-  D 层 4 条待裁定。
+- D 层 4 条待裁定（公开清单见 docs/LEGAL-CASES.md）；
+  2024 年法规修改决定已核官方原文、未动第十三条与附一
+  （RULES.md 法规版本说明）。
+- 未经真实财务工作流验证（README「验证边界」如实标注）。
 - `--audit-file` 在 js/wasm-gc 目标无文件系统访问，明确报错
   退出码 2；仓库默认目标 wasm 可直接运行，native 亦可。
 - 指纹是内容校验指纹，不是数字签名，不证明来源身份。

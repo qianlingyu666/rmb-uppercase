@@ -5,6 +5,15 @@
 
 ## 0.3.0（2026-12-29）
 
+- 发布前审查修复续（2026-12-29）：CSV 闭引号后尾随非空白
+  字符（如 `"100"x`）此前被静默并入字段、甚至可拼出合法值
+  静默通过（`"10"0` 拼成 100），现报行级 `CSV_ROW_FORMAT`
+  （CSV-02）并补回归测试；AMT-04C 子串启发式误分类作为
+  已知限制在 README/RULES/ACCEPTANCE 披露（只影响 rule_id）；
+  RULES 补全 B18（空大写 `INVALID_AMOUNT`/AMT-01）与 C11
+  （月 15 无法解析 `INVALID_DATE`/DATE-01）诊断映射，一致性
+  脚本新增映射锚点自动检查，ACCEPTANCE 补 A/B/C 对账表。
+
 - 发布前审查修复（2026-12-29）：新增 `.gitattributes`
   （`text=auto eol=lf`），保证 Windows 检出示例 CSV 仍为 LF、
   README 指纹示例可复现；一致性脚本指纹重算改按原文节

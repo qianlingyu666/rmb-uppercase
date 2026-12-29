@@ -65,6 +65,7 @@ def main():
              "0" * 64),
             ("README 测试组数篡改", "README.md", "50 组测试", "49 组测试"),
             ("CHANGELOG 版本标题篡改", "CHANGELOG.md", "## 0.3.0", "## 0.3.1"),
+            ("RULES 诊断映射锚点删除", "RULES.md", "样本 B18", "样本 B99"),
         ]
         for i, (name, filename, old, new) in enumerate(cases):
             dst = pathlib.Path(tmp) / f"case{i}"

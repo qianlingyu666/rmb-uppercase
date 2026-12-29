@@ -14,7 +14,12 @@ fingerprint_version。逐处断言以下字段与之相等，不做通用解析�
   当作当前 rule_id；
 - 法规样本集 docs/LEGAL-CASES.md 与 legal_cases_test.mbt 的
   案例编号一致、总数 36-40、期望诊断互相对应（D 层除外），
-  且每个规则 ID 至少被一条样本覆盖。
+  且每个规则 ID 至少被一条样本覆盖；
+- RULES.md 诊断 code 映射锚点齐全：空大写 B18
+  （AMT-01/INVALID_AMOUNT）、月 15 无法解析 C11
+  （DATE-01/INVALID_DATE）、闭引号尾随字符 CSV-02、
+  AMT-04C 已知限制披露。映射表述其余部分属 B 层人工核对
+  （见 docs/ACCEPTANCE.md A/B/C 对账表）。
 
 用法：python3 scripts/check_consistency.py（仓库根目录，退出码 0 通过）
 本脚本自身的测试：python3 scripts/test_check_consistency.py
@@ -176,6 +181,17 @@ def check(root):
     missing = all_rule_ids - covered
     if missing:
         errors.append(f"法规样本未覆盖规则 ID: {sorted(missing)}")
+
+    # 7. RULES.md 诊断 code 映射锚点（B18/C11 等矩阵易漏映射）
+    rules = read("RULES.md")
+    for anchor in (
+        "样本 B18",
+        "样本 C11",
+        "闭引号后尾随非空白字符",
+        "已知限制（AMT-04C 分类启发式）",
+    ):
+        if anchor not in rules:
+            errors.append(f"RULES.md 缺少诊断映射/披露锚点: {anchor}")
 
     return errors, version, len(seen), len(doc_rows), declared
 

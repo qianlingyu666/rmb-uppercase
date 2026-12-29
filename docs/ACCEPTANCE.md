@@ -92,6 +92,21 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 | 消费者项目能构建 | 部分满足：本地成员消费者已验证（docs/PUBLISHING.md）；注册表消费者待发布后验证 |
 | README/CHANGELOG/PUBLISHING 发布前定稿冻结 | 满足：发布批定稿（B 层人工复核）；README 安装节「发布后可用」措辞在正式发布后更新 |
 
+### 版本一致性 A/B/C 对账表（2026-12-29 发布前）
+
+| 层 | 载体 | 覆盖分子/分母 | 证据 |
+| --- | --- | --- | --- |
+| A 自动 | 版本五处（moon.mod、audit.mbt tool_version、README 示例、CHANGELOG 标题、examples/README） | 5/5 一致 | scripts/check_consistency.py |
+| A 自动 | 指纹 golden 独立重算（README 演示 + examples 演示） | 2/2 一致；固定向量 10 个在 fingerprint_wbtest.mbt 由 moon test 覆盖 | check_consistency.py（Python hashlib）+ moon test |
+| A 自动 | README 测试组数 vs test 声明数 | 50/50 | check_consistency.py |
+| A 自动 | RULES.md 规则 ID 唯一性 | 表格首列 15 个无重复（DATE/CSV 规则在正文，另行全覆盖检查） | check_consistency.py |
+| A 自动 | 法规样本编号/期望/规则覆盖 | 39/39 编号一致、35 条期望对应、20 个规则 ID 全覆盖 | check_consistency.py |
+| A 自动 | RULES 诊断 code 映射锚点（B18 空大写、C11 月 15、闭引号尾随、AMT-04C 披露） | 4/4 锚点齐全 | check_consistency.py 第 7 项 |
+| B 人工 | README/RULES/ACCEPTANCE/CHANGELOG/examples 说明措辞与实现对齐（含「不静默错解析」、已知限制披露） | 发布批逐项复核；2026-12-29 尾随字符修复后同步更新 | 本文件与各文档提交记录 |
+| B 人工 | RULES 矩阵 code 列其余映射表述（锚点外） | 人工核对，不冒充自动覆盖 | RULES.md 规则矩阵 |
+| B 人工 | 演示输出/退出码与 README 预期逐字对照 | 发布批实跑对照 | examples/README.md |
+| C 发布后 | mooncakes 元数据、tag/Release、注册表消费者实跑、README 安装节措辞 | 未开始（待正式 publish） | 发布后补记于本文件 |
+
 ## 已知限制（如实记录）
 
 - D 层 4 条待裁定（公开清单见 docs/LEGAL-CASES.md）；
@@ -107,8 +122,13 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
   `scripts/test_check_consistency.py`（本地已实跑通过）：新增
   workflow 步骤需 workflow 权限，云端推送令牌无此权限，待
   所有者电脑推送该 workflow 改动后 CI 才覆盖 CLI 契约测试。
-- 已记录未修的 P2（2026-12-29 发布前审查）：AMT-04C 用子串
-  启发式判定存在规则 ID 误分类可能（如有分多写「整」被标
-  AMT-04C 而非 AMT-04B）；CSV 引号闭合后尾随非空白字符被
-  静默并入字段而非报 CSV-02。均不影响金额数值一致性判定，
-  排入后续版本修复并补回归测试。
+- AMT-04C 用子串启发式判定存在规则 ID 误分类可能（如合法
+  必填零「壹万零壹元零伍分」因其他写法问题被判不合规时标
+  AMT-04C 而非 AMT-04B）：只影响 rule_id 标签，severity 与
+  退出码不变，已在 README 验证边界与 RULES.md 披露，排入
+  后续版本按数位条件分类。
+- CSV 引号闭合后尾随非空白字符静默并入字段（2026-12-29
+  发布前审查 P2）：已修复——闭引号后只允许空格/Tab 后跟逗号
+  或换行，其他尾随字符报行级 `CSV_ROW_FORMAT`（CSV-02），
+  回归测试覆盖 `"100"x`、`"100" x`、`"10"0` 等形态，
+  异常输入不再变成完全通过记录。

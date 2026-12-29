@@ -1047,4 +1047,31 @@ test "CSV 边界：多行引号字段、空行行号与结构错误隔离" {
   assert_eq(mixed.passed, 1)
   assert_true(has_code(mixed.rows[0].diagnostics, "CSV_ROW_FORMAT"))
   assert_true(has_code(mixed.rows[1].diagnostics, "EMPTY_FIELD"))
+  // 闭引号后尾随字符：行级结构错误 CSV-02，不得静默并入字段，
+  // 更不得拼出合法值变成完全通过（如 "10"0 拼成 100）
+  for
+    bad in [
+      "amount,uppercase\n\"100\"x,人民币壹佰元整", "amount,uppercase\n\"100\" x,人民币壹佰元整",
+      "amount,uppercase\n\"10\"0,人民币壹佰元整", "amount,uppercase\n100,\"人民币壹佰元整\"x",
+    ] {
+    let report = @rmb_uppercase.audit_csv(bad)
+    assert_eq(report.passed, 0)
+    assert_eq(report.error_rows, 1)
+    assert_true(has_code(report.rows[0].diagnostics, "CSV_ROW_FORMAT"))
+    assert_eq(
+      rule_id_of(report.rows[0].diagnostics, "CSV_ROW_FORMAT"),
+      "CSV-02",
+    )
+  }
+  // 合法引号字段后逗号跟多余字段：字段数不一致，同样 CSV-02
+  let extra = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n\"100\",\"人民币壹佰元整\",多余",
+  )
+  assert_eq(extra.passed, 0)
+  assert_true(has_code(extra.rows[0].diagnostics, "CSV_ROW_FORMAT"))
+  // 闭引号后空格/Tab 再跟逗号或行尾：合法，不报错
+  let spaced = @rmb_uppercase.audit_csv(
+    "amount,uppercase\n\"100\" , \"人民币壹佰元整\"\t",
+  )
+  assert_eq(spaced.passed, 1)
 }

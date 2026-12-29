@@ -188,7 +188,14 @@ fn parse_csv(content : String) -> Array[CsvRecord] {
       }
       _ => {
         raw.write_string(c.to_string())
-        if !(after_quote && (c == ' ' || c == '\t')) {
+        if after_quote && c != ' ' && c != '\t' {
+          // 闭引号后只允许空格/Tab 后跟逗号或换行；其他尾随字符
+          // 是结构错误，不得静默并入字段（否则 "10"0 会拼成 100
+          // 静默通过）。逗号/换行走上面分支，不会到这里。
+          if record_error.length() == 0 {
+            record_error = "引号闭合后出现尾随字符"
+          }
+        } else if !after_quote {
           field.write_string(c.to_string())
         }
       }
@@ -337,7 +344,7 @@ pub fn audit_csv(content : String, mode~ : AuditMode = Strict) -> AuditReport {
           line,
           "CSV 结构错误：\{record.error}",
           "",
-          "工具规则 CSV-02（非法规条文）：引号字段须闭合，字段内双引号用 \"\" 转义",
+          "工具规则 CSV-02（非法规条文）：引号字段须闭合，字段内双引号用 \"\" 转义，闭引号后不得有尾随字符",
         ),
       )
     } else if fields.length() != header.length() {

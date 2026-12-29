@@ -65,3 +65,11 @@ jobs:
         run: |
           moon run cmd/main -- --audit "$(cat examples/tickets_ok.csv)"
           ! moon run cmd/main -- --audit "$(cat examples/tickets.csv)" --compat
+
+      - name: CLI contract tests
+        shell: bash
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python scripts/test_cli.py || python3 scripts/test_cli.py
+          python scripts/test_check_consistency.py || python3 scripts/test_check_consistency.py

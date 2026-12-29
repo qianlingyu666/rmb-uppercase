@@ -317,6 +317,7 @@ async fn main {
       // CSV 批量模式：输入逗号分隔的金额，输出「金额,千分位,大写」，
       // 非法金额输出「金额,,错误信息」，方便导入表格核对。
       println("amount,grouped,uppercase")
+      let mut all_ok = true
       for part in options.value.split(",") {
         let amount = part.trim().to_owned()
         match @rmb.to_uppercase(amount) {
@@ -325,8 +326,14 @@ async fn main {
               Ok(grouped) => println("\{amount},\"\{grouped}\",\{upper}")
               Err(_) => println("\{amount},,\{upper}")
             }
-          Err(message) => println("\{amount},,错误：\{message}")
+          Err(message) => {
+            all_ok = false
+            println("\{amount},,错误：\{message}")
+          }
         }
+      }
+      if !all_ok {
+        @env.exit(1)
       }
     }
     _ => {

@@ -87,13 +87,15 @@ def check(root):
             if "fingerprint_version" not in read(doc):
                 errors.append(f"{doc} 未说明 fingerprint_version")
         if version:
-            tickets = read("examples/tickets.csv")
+            # 指纹按原文逐字计算：用 read_bytes 解码，禁止 read_text
+            # 在 Windows 上把 CRLF 转成 LF 掩盖行尾差异。
+            tickets = (root / "examples/tickets.csv").read_bytes().decode("utf-8")
             expected = fingerprint_v2(tickets, "compat", version, fp_version)
             if expected not in read("README.md"):
                 errors.append(
                     f"README 演示指纹与独立重算不一致（期望 {expected}）"
                 )
-            demo = read("examples/audit-demo.csv")
+            demo = (root / "examples/audit-demo.csv").read_bytes().decode("utf-8")
             expected_demo = fingerprint_v2(demo, "compat", version, fp_version)
             if expected_demo not in read("quality_test.mbt"):
                 errors.append(

@@ -1,0 +1,3 @@
+# 指纹对 CSV 原文逐字敏感（CRLF/LF 不规范化），示例与源码必须 LF 检出，
+# 否则 Windows 默认 CRLF 检出会使 README 指纹示例不可复现。
+* text=auto eol=lf

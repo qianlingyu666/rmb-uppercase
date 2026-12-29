@@ -15,7 +15,11 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-ENV = dict(os.environ, PATH=str(pathlib.Path.home() / ".moon/bin") + ":" + os.environ["PATH"])
+ENV = dict(
+    os.environ,
+    PATH=str(pathlib.Path.home() / ".moon" / "bin") + os.pathsep + os.environ["PATH"],
+    PYTHONUTF8="1",
+)
 HEADER = "amount,uppercase\n"
 WARNING_CSV = HEADER + "1.05,人民币壹元伍分\n"
 INFO_CSV = HEADER + "100,人民币壹佰圆整\n"
@@ -28,7 +32,8 @@ total = 0
 def run(args):
     proc = subprocess.run(
         ["moon", "run", "cmd/main", "--"] + args,
-        cwd=ROOT, env=ENV, capture_output=True, text=True, timeout=120,
+        cwd=ROOT, env=ENV, capture_output=True, text=True,
+        encoding="utf-8", errors="replace", timeout=120,
     )
     return proc.returncode, proc.stdout + proc.stderr
 
@@ -100,6 +105,9 @@ def main():
           ["--audit-file", "examples/tickets.csv", "--compat"], 1,
           ["bbbba6bc72020053cdd73feb386bd22c8bc218fd4bfb6c0b5a1f3d44b4cd14e0"])
     check("金额转换非法退出码 1", ["abc"], 1, ["错误"])
+    check("--csv 非法金额退出码 1", ["--csv", "abc"], 1, ["错误"])
+    check("--csv 混合非法退出码 1", ["--csv", "1.05,abc"], 1, ["壹元零伍分", "错误"])
+    check("--csv 正常退出码 0", ["--csv", "1.05,1001"], 0, ["壹元零伍分"])
     check("金额转换正常", ["1001"], 0, ["壹仟零壹元整"])
     check("--date 不存在日期参数错误", ["--date", "2", "30"], 2)
     check("--date 正常", ["--date", "10", "20"], 0, ["零壹拾月零贰拾日"])

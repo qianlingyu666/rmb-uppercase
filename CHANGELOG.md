@@ -5,6 +5,14 @@
 
 ## 0.3.0（2026-12-29）
 
+- 发布前审查修复（2026-12-29）：新增 `.gitattributes`
+  （`text=auto eol=lf`），保证 Windows 检出示例 CSV 仍为 LF、
+  README 指纹示例可复现；一致性脚本指纹重算改按原文节
+  读取，不再被换行转换掩盖；`--csv` 批量转换有非法金额时
+  退出码改为 1（与金额转换契约一致，此前为 0）；文件级
+  CSV 错误的汇总契约（total 只数数据行、合成 error 行）在
+  代码注释、RULES 与测试中明示锁定。
+
 - CLI 新增 `--fail-on-warning`（可选开关、默认行为不变）：
   有 warning 行时退出码也为 1，info 不影响；开关只改退出码，
   不改汇总计数与 severity，退出码 1 时 JSON 仍完整输出。
@@ -77,8 +85,8 @@
   版本三处必须一致；RULES.md 规则矩阵 ID 不得重复；代码中不得再
   出现已拆分的旧编号作为当前 `rule_id`。
 - 文档对齐：README 第一屏补 cnnum 差异简表、处理流程、最小消费者
-  示例与隐私/非法律意见声明、PowerShell 演示命令（未真机验证，
-  已如实标注）、工具链版本（moon 0.1.20261218 / moonc
+  示例与隐私/非法律意见声明、PowerShell 演示命令（当时未真机
+  验证、已如实标注；2026-12-27 已真机跑通，见 README）、工具链版本（moon 0.1.20261218 / moonc
   v1.0.0-rc3）；RULES.md 补法规版本说明；COMPETITOR.md 数据
   2026-12-27 复查（cnnum 仍为 0.4.0）；`moon.mod` 关键词
   invoice 改为 compliance（票据不等于发票）。
@@ -91,7 +99,8 @@
   `examples/README.md` 逐行说明；README 完整演示节给出运行命令与预期要点
 - mooncakes 发布准备清单 `docs/PUBLISHING.md`：元数据/许可证/README
   第一屏核查、注册表查重、独立消费者项目本地引入验证；
-  只准备未发布，版本号与 CHANGELOG 结构待发布前拍板
+  当时只准备未发布，版本号与 CHANGELOG 结构待发布前拍板
+  （2026-12-29 已升 0.3.0 并定稿，见本节顶部）
 - 开发复盘 `DEVLOG.md`：初审驳回与定位转型、法规依据核对、
   零省略 bug 修复、竞品 43 样本对照、CSV 边界与规则 ID 细分
 - 破坏性改名：`Options.omit_zheng` 改为 `write_zheng`
@@ -115,7 +124,8 @@
   全仓对齐附一通行编号（一字样/二整/三人民币/四零/六日期/七受理）。
   新增零省略边界与对抗边界测试（共 38 组，含 500 组往返性质测试）
 
-- 反模式初筛提示（`patterns.mbt`，规则 PAT-01..03，工具规则非法规
+- 反模式初筛提示（`patterns.mbt`，规则当时 PAT-01..03、后拆分增至 PAT-01..04，
+  工具规则非法规
   条文）：重复行 `DUPLICATE_ROW`、整百金额异常集中
   `ROUND_AMOUNT_CONCENTRATION`（≥10 行、整百 ≥8 且占比 ≥80%）、
   单位错位嫌疑 `SUSPECTED_UNIT_SHIFT`（恰好相差 10/100/1000 倍）、

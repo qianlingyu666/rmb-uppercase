@@ -20,8 +20,9 @@
       `audit_csv` / `report_to_text` / `to_uppercase` 均正常
       （本地成员解析走本地源码，版本号被忽略；这验证的是对外 API 表面，
       不等于注册表下载验证）
-- [x] `moon publish --dry-run` 已试：当前未登录，注册表要求先 `moon login`
-      才能校验——dry-run 本身也需要登录态
+- [x] `moon publish --dry-run`：2026-12-25 云端未登录时试跑被要求
+      先 `moon login`（dry-run 也需要登录态）；2026-12-27 所有者电脑
+      登录 qianlingyu666 后试跑成功（Server 202 Accepted）。
 
 ## 发布前待定（需所有者拍板）
 
@@ -32,8 +33,9 @@
       拆分、指纹算法版本 2）在 CHANGELOG 写明迁移方式。
 - [x] **CHANGELOG 结构**：原两段「## 未发布」已于 2026-12-27 合并
       （夹在 `0.2.0` 与 `0.1.0` 之间的一段并入 0.2.0），现只剩顶部一段。
-- [ ] 登录账号确认：`moon whoami` 当前为未登录；发布用的 mooncakes 账号
-      用户名须为 `qianlingyu666`。
+- [ ] 登录账号确认：发布时 `moon whoami` 须为 `qianlingyu666`
+      （2026-12-27 所有者电脑已登录该账号并 dry-run 通过；
+      云端环境未登录，不在此发布）。
 
 ## 发布步骤（所有者同意后）
 

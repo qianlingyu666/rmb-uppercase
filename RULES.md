@@ -141,7 +141,10 @@
   错误；`--json`/`--compat`/`--fail-on-warning` 只能与
   `--audit`/`--audit-file` 一起用。库层对应
   `AuditReport::exit_code(fail_on_warning=...)`。
-- 空文件（或只有空白）为文件级 `CSV_FORMAT` error；只有表头、
+- 空文件（或只有空白）与表头缺列为文件级 `CSV_FORMAT` error：
+  此时 `total=0`（只数数据行）、`rows` 含一条合成 error 行、
+  `error_rows=1`，汇总满足 passed+warning+error = total+1
+  （正常批次三者之和等于 total）；只有表头、
   无数据行时为 0 行、无错误、退出码 0（工具规则）。
 - CLI `--audit-file <path>` 读取 UTF-8 CSV 文件；文件不存在或
   编码不是 UTF-8 时明确报错、退出码 2，不做有损解码。

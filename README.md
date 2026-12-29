@@ -35,7 +35,9 @@ CSV 票据批次（amount,uppercase[,date]）
 | 诊断 | 英文短错误消息 | 代码/规则 ID/位置/建议/法规依据 |
 | 批量 | 单条 API | CSV 批量、失败隔离、报告与退出码 |
 
-最小消费者示例（作为库引入后）：
+最小消费者示例（作为库引入后；消费者包的 `moon.pkg` 须声明
+导入 `import { "qianlingyu666/rmb_uppercase" @rmb_uppercase }`，
+`moon add` 只添加模块依赖、不自动写包导入）：
 
 ```moonbit
 let report = @rmb_uppercase.audit_csv(
@@ -223,6 +225,11 @@ pub fn report_to_json(report : AuditReport) -> String
 // 退出码契约：error 恒 1；warning 默认 0、fail_on_warning=true 时 1；info 不影响
 pub fn AuditReport::exit_code(self : AuditReport, fail_on_warning? : Bool) -> Int32
 ```
+
+完整公开导出（含 `audit_date_in_year`、`audit_fingerprint`、
+`audit_fingerprint_v1`、`fingerprint_version`、`rule_profile`、
+`sha256_hex`、`tool_version`、`AuditReport::ok` 等）见
+`pkg.generated.mbti`。
 
 诊断类型 `Diagnostic` 字段：`code`（稳定错误代码，如 `AMOUNT_MISMATCH`、`INVALID_AMOUNT`、`MISSING_RMB_PREFIX`、`AMOUNT_FORMAT_NONCOMPLIANT`、`INVALID_DATE`、`DATE_FORMAT_NONCOMPLIANT`、`LEGAL_VARIANT_ACCEPTED`、`CSV_FORMAT`、`CSV_ROW_FORMAT`、`EMPTY_FIELD`、`DUPLICATE_ROW`、`ROUND_AMOUNT_CONCENTRATION`、`SUSPECTED_UNIT_SHIFT`、`SUSPECTED_MONTH_DAY_SWAP`）、`rule_id`（命中的审计规则编号，如 `AMT-01`、`DATE-01`、`CSV-01`，一项检查一个编号，矩阵见 RULES.md）、`legacy_rule_id`（规则拆分前的旧编号：`AMT-04A1`/`AMT-04A2` 的旧编号为 `AMT-04A`、`PAT-04` 的旧编号为 `PAT-03`，未拆分规则为空字符串，JSON 报告中为 `null`）、`severity`（`Error`/`Warning`/`Info`）、`field`、`original`、`position`（出错字符在 `original` 中的位置，从 1 开始、中文按字计；缺字类问题指向应插入处；无法定位到单字时为 -1，JSON 中为 `null`）、`message`、`suggestion`、`rule`。模式 `AuditMode` 为 `Strict`（默认）或 `Compat`。
 

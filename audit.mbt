@@ -35,8 +35,12 @@ pub struct RowAudit {
 }
 
 ///|
-/// 整批审计报告。passed/warning_rows/error_rows 按行互斥计数，
-/// 三者之和等于 total。
+/// 整批审计报告。passed/warning_rows/error_rows 按行互斥计数；
+/// total 为数据行数，正常情况下三者之和等于 total。
+/// 例外：文件级错误（空文件/表头缺列）时无数据行，total=0，
+/// rows 含一条合成 error 行（row=0 或表头行号），error_rows=1，
+/// 此时 passed+warning_rows+error_rows = total+1。消费者遍历
+/// rows 时不要假设 rows.length() == total，先看 row 是否为 0。
 /// batch_diagnostics 为整批层面的诊断（如 PAT-02 整百集中，
 /// info 初筛提示）；info_count 为全部 info 诊断条数
 /// （逐行 + 整批，含合法变体与反模式提示），单独计数，

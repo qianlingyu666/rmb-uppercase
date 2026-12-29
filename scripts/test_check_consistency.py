@@ -50,6 +50,14 @@ def main():
         copy_repo(clean)
         expect("干净副本通过", module.check(clean)[0], should_fail=False)
 
+        # CRLF 行尾的示例 CSV 必须被抓到（指纹按原文计算，
+        # read_text 的换行转换不得掩盖差异）
+        crlf = pathlib.Path(tmp) / "crlf"
+        copy_repo(crlf)
+        csv_path = crlf / "examples/tickets.csv"
+        csv_path.write_bytes(csv_path.read_bytes().replace(b"\n", b"\r\n"))
+        expect("示例 CSV 改 CRLF 被抓", module.check(crlf)[0], should_fail=True)
+
         cases = [
             ("moon.mod 版本篡改", "moon.mod", 'version = "', 'version = "9'),
             ("README 演示指纹篡改", "README.md",

@@ -60,6 +60,20 @@ test "边界：CSV 空文件/只有表头/超长行/全角字符" {
   let empty = @rmb_uppercase.audit_csv("")
   assert_eq(empty.total, 0)
   assert_eq(empty.error_rows, 1)
+  // 文件级错误契约：total 只数数据行，合成 error 行使
+  // passed+warning+error = total+1，rows 含该合成行（见 audit.mbt）
+  assert_eq(
+    empty.passed + empty.warning_rows + empty.error_rows,
+    empty.total + 1,
+  )
+  assert_eq(empty.rows.length(), 1)
+  assert_eq(empty.rows[0].row, 0)
+  let no_header = @rmb_uppercase.audit_csv("foo,bar\n1,2")
+  assert_eq(no_header.total, 0)
+  assert_eq(
+    no_header.passed + no_header.warning_rows + no_header.error_rows,
+    no_header.total + 1,
+  )
   assert_eq(diag_sig(empty.rows[0].diagnostics), "CSV-01:CSV_FORMAT:error")
   let blanks = @rmb_uppercase.audit_csv("\n\n  \n")
   assert_eq(blanks.error_rows, 1)

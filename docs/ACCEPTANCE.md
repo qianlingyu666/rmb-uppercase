@@ -70,7 +70,8 @@ D 待裁定 4），35 条手写期望断言全一致、0 不一致；D 层只记
 
 ### 克隆验证
 
-2026-12-28 质量批推送后（远程 main 1e8429f），从 GitHub
+2026-12-28 质量批推送后（当时远程 main 1e8429f；0.3.0 发布批
+远程 main 已更新至 1bd0665，发布前修复另有新提交），从 GitHub
 全新克隆到临时目录，按 README 命令实跑：
 `moon check --deny-warn` 通过、`moon test` 46/46 全过、
 `moon build` 成功、`python3 scripts/check_consistency.py`
@@ -86,7 +87,7 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 | --- | --- |
 | 法规样本无未解释差异 | 满足：35/35 一致，D 层 4 条已记录待裁定 |
 | 关键边界测试通过 | 满足：50 组全过，含闰年世纪规则、CSV 极端行、JSON 语义、演示快照、指纹固定向量（BOM/CRLF/末尾换行/拼接歧义对）、退出码矩阵 |
-| 无 P0/P1 未解决问题 | 满足（已知问题：CI 两步待推、PowerShell --audit-file 待真机复核，均非阻断且已排期） |
+| 无 P0/P1 未解决问题 | 发布前审查（2026-12-29）发现 P0 一项（Windows CRLF 检出使指纹示例不可复现）与 P1 若干，已逐项修复或记录；CI 新增 CLI 契约测试步骤因推送令牌无 workflow 权限，待所有者电脑推送（见下） |
 | 版本号与公开 API 冻结 | 满足：0.3.0 已升版，五处版本一致性自动检查；指纹算法版本 2 纳入工具版本，演示快照同步重生成；API 冻结，发布后质量冻结线见 docs/PUBLISHING.md |
 | 消费者项目能构建 | 部分满足：本地成员消费者已验证（docs/PUBLISHING.md）；注册表消费者待发布后验证 |
 | README/CHANGELOG/PUBLISHING 发布前定稿冻结 | 满足：发布批定稿（B 层人工复核）；README 安装节「发布后可用」措辞在正式发布后更新 |
@@ -102,3 +103,12 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 - 指纹是内容校验指纹，不是数字签名，不证明来源身份。
 - 本工具是复核辅助，不是审计鉴证或法律意见，最终以银行
   受理为准。
+- CI 尚未运行 `scripts/test_cli.py` 与
+  `scripts/test_check_consistency.py`（本地已实跑通过）：新增
+  workflow 步骤需 workflow 权限，云端推送令牌无此权限，待
+  所有者电脑推送该 workflow 改动后 CI 才覆盖 CLI 契约测试。
+- 已记录未修的 P2（2026-12-29 发布前审查）：AMT-04C 用子串
+  启发式判定存在规则 ID 误分类可能（如有分多写「整」被标
+  AMT-04C 而非 AMT-04B）；CSV 引号闭合后尾随非空白字符被
+  静默并入字段而非报 CSV-02。均不影响金额数值一致性判定，
+  排入后续版本修复并补回归测试。

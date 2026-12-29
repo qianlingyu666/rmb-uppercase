@@ -58,8 +58,7 @@ moonc v1.0.0-rc3（云端与项目所有者 Windows 电脑真机均实测
 
 ## 安装
 
-作为库引入（**0.3.0 发布到 mooncakes 后可用**，计划
-2026-12-29 发布；发布前请克隆仓库本地运行，见下）：
+作为库引入（**0.3.0 已于 2026-12-29 发布到 mooncakes**）：
 
 ```bash
 moon add qianlingyu666/rmb_uppercase

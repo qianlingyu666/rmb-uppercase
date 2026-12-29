@@ -1,8 +1,9 @@
 # 验收报告（2026-12-28 质量批主体，2026-12-29 发布批更新）
 
 对照 MoonBit 线上黑客松 12 月赛官方验收标准逐项给出证据。
-版本号已定版 0.3.0；mooncakes 发布链接、tag/Release 与
-注册表消费者验证在正式发布后补记，未补记前不算已完成；
+0.3.0 已于 2026-12-29 16:29 CST 正式发布到 mooncakes
+（账号 qianlingyu666，Server 200 OK）；tag/Release 与注册表
+消费者实际运行验证待补（见 C 层对账表）；
 12-30 自检批对正式发布版做克隆复验。
 
 工具链：moon 0.1.20261218 / moonc v1.0.0-rc3（云端实测；
@@ -21,7 +22,7 @@
 | CI 覆盖检查/构建/测试 | 已满足 | 主 CI ubuntu+windows 必过（moon check --deny-warn、moon build、scripts/check_consistency.py、format diff、moon test --target all、release 测试、CLI 示例），已全绿；macOS 独立手动/每周 workflow 已手动验证通过一次 |
 | 可运行示例 | 已满足 | examples/audit-demo.csv + run-demo.sh：文本报告、JSON 报告、全通过对照，退出码 1/1/0；PowerShell 文本入口 2026-12-27 真机跑通 |
 | 完整测试 | 已满足 | 50 组测试全过（见下证据表，含指纹固定向量与退出码契约矩阵）；`moon check --deny-warn` 警告清零；CLI 契约实跑 `scripts/test_cli.py` |
-| 发布 mooncakes.io | 待所有者登录发布 | 0.3.0 发布前检查完成（升版、指纹 v2、--fail-on-warning、一致性 A 层自动检查）；账号 qianlingyu666 已注册、publish --dry-run 此前已通过（Server 202）；正式发布需所有者登录配合，发布后补链接、tag/Release 与注册表消费者验证（C 层对账） |
+| 发布 mooncakes.io | 已发布 0.3.0（2026-12-29） | 所有者电脑 moon publish 成功（Server 200 OK）；moon view 核对元数据：0.3.0、MIT、仓库链接一致、发布时间 2026-12-29T08:28:44Z；干净消费者 moon add @0.3.0 下载成功，实际运行待补；tag/Release 待所有者电脑 gh 操作 |
 | OSI 许可证 | 已满足 | MIT，LICENSE 文件在仓库根目录，moon.mod license = "MIT" |
 
 ## 证据表
@@ -89,8 +90,8 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 | 关键边界测试通过 | 满足：50 组全过，含闰年世纪规则、CSV 极端行、JSON 语义、演示快照、指纹固定向量（BOM/CRLF/末尾换行/拼接歧义对）、退出码矩阵 |
 | 无 P0/P1 未解决问题 | 发布前审查（2026-12-29）发现 P0 一项（Windows CRLF 检出使指纹示例不可复现）与 P1 若干，已逐项修复或记录；CI 新增 CLI 契约测试步骤因推送令牌无 workflow 权限，待所有者电脑推送（见下） |
 | 版本号与公开 API 冻结 | 满足：0.3.0 已升版，五处版本一致性自动检查；指纹算法版本 2 纳入工具版本，演示快照同步重生成；API 冻结，发布后质量冻结线见 docs/PUBLISHING.md |
-| 消费者项目能构建 | 部分满足：本地成员消费者已验证（docs/PUBLISHING.md）；注册表消费者待发布后验证 |
-| README/CHANGELOG/PUBLISHING 发布前定稿冻结 | 满足：发布批定稿（B 层人工复核）；README 安装节「发布后可用」措辞在正式发布后更新 |
+| 消费者项目能构建 | 部分满足：本地成员消费者已验证；注册表消费者 moon add @0.3.0 下载成功，实际编译运行待补（云端执行风险检查拦截） |
+| README/CHANGELOG/PUBLISHING 发布前定稿冻结 | 满足：发布批定稿（B 层人工复核）；README 安装节已更新为已发布 0.3.0 |
 
 ### 版本一致性 A/B/C 对账表（2026-12-29 发布前）
 
@@ -105,7 +106,10 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 | B 人工 | README/RULES/ACCEPTANCE/CHANGELOG/examples 说明措辞与实现对齐（含「不静默错解析」、已知限制披露） | 发布批逐项复核；2026-12-29 尾随字符修复后同步更新 | 本文件与各文档提交记录 |
 | B 人工 | RULES 矩阵 code 列其余映射表述（锚点外） | 人工核对，不冒充自动覆盖 | RULES.md 规则矩阵 |
 | B 人工 | 演示输出/退出码与 README 预期逐字对照 | 发布批实跑对照 | examples/README.md |
-| C 发布后 | mooncakes 元数据、tag/Release、注册表消费者实跑、README 安装节措辞 | 未开始（待正式 publish） | 发布后补记于本文件 |
+| C 发布后 | mooncakes 元数据 | 已核对：0.3.0、MIT、仓库链接、发布时间 2026-12-29T08:28:44Z | moon view qianlingyu666/rmb_uppercase |
+| C 发布后 | 注册表消费者实跑 | moon add @0.3.0 下载成功；实际编译运行待补（执行风险检查拦截） | 干净消费者项目实跑记录 |
+| C 发布后 | tag/Release | 待所有者电脑 gh 操作（云端令牌无权限） | 发布后补记 |
+| C 发布后 | README 安装节措辞 | 已更新为已发布 0.3.0（2026-12-29） | README.md 安装节 |
 
 ## 已知限制（如实记录）
 
@@ -118,10 +122,9 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 - 指纹是内容校验指纹，不是数字签名，不证明来源身份。
 - 本工具是复核辅助，不是审计鉴证或法律意见，最终以银行
   受理为准。
-- CI 尚未运行 `scripts/test_cli.py` 与
-  `scripts/test_check_consistency.py`（本地已实跑通过）：新增
-  workflow 步骤需 workflow 权限，云端推送令牌无此权限，待
-  所有者电脑推送该 workflow 改动后 CI 才覆盖 CLI 契约测试。
+- CI 已补 `scripts/test_cli.py` 与
+  `scripts/test_check_consistency.py` 步骤（2026-12-29 经所有者
+  电脑推送，远程 main 9bbf7e9）；该提交 CI 是否绿待核。
 - AMT-04C 用子串启发式判定存在规则 ID 误分类可能（如合法
   必填零「壹万零壹元零伍分」因其他写法问题被判不合规时标
   AMT-04C 而非 AMT-04B）：只影响 rule_id 标签，severity 与

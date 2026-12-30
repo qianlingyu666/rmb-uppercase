@@ -9,6 +9,15 @@
 证据提交晚于 tag，只更新验收材料、不改代码与已发布包。
 12-31 22:30 后代码冻结，只许文档证据更新，23:59 快照为准。
 
+版本对应关系（2026-12-30 核对）：v0.3.0 tag = 代码基线
+d1fcf62 = mooncakes 0.3.0 发布产物来源；main 在其上仅追加
+验收证据文档，无代码改动。`git diff --stat d1fcf62..df11198`
+输出（2026-12-30 自检提交 df11198 时点）仅 4 个文档文件：
+README.md、docs/ACCEPTANCE.md、docs/demo-output.txt、
+docs/demo-terminal.svg。验收快照（12-31 23:59 的 main）与
+发布代码一致，checkout tag 或 main 运行结果相同。已发布
+tag 不移动；若冻结前需改代码，升 0.3.1 重新发布，不 retag。
+
 工具链：moon 0.1.20261218 / moonc v1.0.0-rc3（云端实测；
 项目所有者 Windows 电脑同为 moonc v1.0.0-rc3）。
 规则集：`PBOC_PAYMENT_1997`（银发〔1997〕393号第十三条及附一）。
@@ -35,8 +44,12 @@
 20 个规则 ID（AMT-01、AMT-02A、AMT-02B、AMT-03、AMT-04A1、
 AMT-04A2、AMT-04B、AMT-04C、AMT-05、AMT-06、INPUT-01、
 DATE-01、DATE-02、CSV-01、CSV-02、CSV-03、PAT-01、PAT-02、
-PAT-03、PAT-04）全部有法规样本集案例覆盖（一致性脚本自动
-检查）；严格/兼容双模式差异由样本 B02/B03、B07/B08、B16/B17
+PAT-03、PAT-04）全部有法规样本集案例覆盖：一致性脚本对
+20 个 ID 做样本覆盖断言（表格首列 15 个 + DATE/CSV 5 个
+硬编码补齐）；规则 ID 唯一性自动检查覆盖表格首列 15/20，
+DATE-01/02、CSV-01/02/03 五个 ID 由 2026-12-30 人工逐项
+核对（见下「规则 ID 自动覆盖缺口与人工核对」），不冒充
+自动覆盖。严格/兼容双模式差异由样本 B02/B03、B07/B08、B16/B17
 及 audit_test.mbt 规则 ID 测试覆盖。合法变体严格模式只报
 非规范 warning、不称违法。
 
@@ -104,7 +117,7 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 | A 自动 | 指纹 golden 独立重算（README 演示 + examples 演示） | 2/2 一致；固定向量 10 个在 fingerprint_wbtest.mbt 由 moon test 覆盖 | check_consistency.py（Python hashlib）+ moon test |
 | A 自动 | README 测试组数 vs test 声明数 | 50/50 | check_consistency.py |
 | A 自动 | RULES.md 规则 ID 唯一性 | 表格首列 15 个无重复（DATE/CSV 规则在正文，另行全覆盖检查） | check_consistency.py |
-| A 自动 | 法规样本编号/期望/规则覆盖 | 39/39 编号一致、35 条期望对应、20 个规则 ID 全覆盖 | check_consistency.py |
+| A 自动 | 法规样本编号/期望/规则覆盖 | 39/39 编号一致、35 条期望对应、20 个规则 ID 样本覆盖断言（唯一性自动检查为 15/20，见下缺口披露） | check_consistency.py |
 | A 自动 | RULES 诊断 code 映射锚点（B18 空大写、C11 月 15、闭引号尾随、AMT-04C 披露） | 4/4 锚点齐全 | check_consistency.py 第 7 项 |
 | B 人工 | README/RULES/ACCEPTANCE/CHANGELOG/examples 说明措辞与实现对齐（含「不静默错解析」、已知限制披露） | 发布批逐项复核；2026-12-29 尾随字符修复后同步更新 | 本文件与各文档提交记录 |
 | B 人工 | RULES 矩阵 code 列其余映射表述（锚点外） | 人工核对，不冒充自动覆盖 | RULES.md 规则矩阵 |

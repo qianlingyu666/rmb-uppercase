@@ -1,10 +1,13 @@
-# 验收报告（2026-12-28 质量批主体，2026-12-29 发布批更新）
+# 验收报告（2026-12-28 质量批主体，2026-12-29 发布批更新，2026-12-30 自检批定稿）
 
 对照 MoonBit 线上黑客松 12 月赛官方验收标准逐项给出证据。
 0.3.0 已于 2026-12-29 16:29 CST 正式发布到 mooncakes
-（账号 qianlingyu666，Server 200 OK）；tag/Release 与注册表
-消费者实际运行验证待补（见 C 层对账表）；
-12-30 自检批对正式发布版做克隆复验。
+（账号 qianlingyu666，Server 200 OK）；tag/Release v0.3.0 已建
+（指向 d1fcf62）；2026-12-30 自检批已完成从零克隆复验与
+注册表消费者实际编译运行（见下「2026-12-30 自检」）。
+代码版本以 tag v0.3.0（d1fcf62）为准；本报告所在的文档
+证据提交晚于 tag，只更新验收材料、不改代码与已发布包。
+12-31 22:30 后代码冻结，只许文档证据更新，23:59 快照为准。
 
 工具链：moon 0.1.20261218 / moonc v1.0.0-rc3（云端实测；
 项目所有者 Windows 电脑同为 moonc v1.0.0-rc3）。
@@ -22,7 +25,7 @@
 | CI 覆盖检查/构建/测试 | 已满足 | 主 CI ubuntu+windows 必过（moon check --deny-warn、moon build、scripts/check_consistency.py、format diff、moon test --target all、release 测试、CLI 示例），已全绿；macOS 独立手动/每周 workflow 已手动验证通过一次 |
 | 可运行示例 | 已满足 | examples/audit-demo.csv + run-demo.sh：文本报告、JSON 报告、全通过对照，退出码 1/1/0；PowerShell 文本入口 2026-12-27 真机跑通 |
 | 完整测试 | 已满足 | 50 组测试全过（见下证据表，含指纹固定向量与退出码契约矩阵）；`moon check --deny-warn` 警告清零；CLI 契约实跑 `scripts/test_cli.py` |
-| 发布 mooncakes.io | 已发布 0.3.0（2026-12-29） | 所有者电脑 moon publish 成功（Server 200 OK）；moon view 核对元数据：0.3.0、MIT、仓库链接一致、发布时间 2026-12-29T08:28:44Z；干净消费者 moon add @0.3.0 下载成功，实际运行待补；tag/Release 待所有者电脑 gh 操作 |
+| 发布 mooncakes.io | 已发布 0.3.0（2026-12-29） | 所有者电脑 moon publish 成功（Server 200 OK）；moon view 核对元数据：0.3.0、MIT、仓库链接一致、发布时间 2026-12-29T08:28:44Z；干净消费者 moon add @0.3.0 并实际编译运行通过（2026-12-30 复验，见下）；tag/Release v0.3.0 已建 |
 | OSI 许可证 | 已满足 | MIT，LICENSE 文件在仓库根目录，moon.mod license = "MIT" |
 
 ## 证据表
@@ -90,7 +93,7 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 | 关键边界测试通过 | 满足：50 组全过，含闰年世纪规则、CSV 极端行、JSON 语义、演示快照、指纹固定向量（BOM/CRLF/末尾换行/拼接歧义对）、退出码矩阵 |
 | 无 P0/P1 未解决问题 | 发布前审查（2026-12-29）发现 P0 一项（Windows CRLF 检出使指纹示例不可复现）与 P1 若干，已逐项修复或记录；CI 新增 CLI 契约测试步骤因推送令牌无 workflow 权限，待所有者电脑推送（见下） |
 | 版本号与公开 API 冻结 | 满足：0.3.0 已升版，五处版本一致性自动检查；指纹算法版本 2 纳入工具版本，演示快照同步重生成；API 冻结，发布后质量冻结线见 docs/PUBLISHING.md |
-| 消费者项目能构建 | 部分满足：本地成员消费者已验证；注册表消费者 moon add @0.3.0 下载成功，实际编译运行待补（云端执行风险检查拦截） |
+| 消费者项目能构建 | 满足：本地成员消费者已验证；注册表消费者 moon add @0.3.0 实际编译运行通过（2026-12-30） |
 | README/CHANGELOG/PUBLISHING 发布前定稿冻结 | 满足：发布批定稿（B 层人工复核）；README 安装节已更新为已发布 0.3.0 |
 
 ### 版本一致性 A/B/C 对账表（2026-12-29 发布前）
@@ -107,8 +110,8 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 | B 人工 | RULES 矩阵 code 列其余映射表述（锚点外） | 人工核对，不冒充自动覆盖 | RULES.md 规则矩阵 |
 | B 人工 | 演示输出/退出码与 README 预期逐字对照 | 发布批实跑对照 | examples/README.md |
 | C 发布后 | mooncakes 元数据 | 已核对：0.3.0、MIT、仓库链接、发布时间 2026-12-29T08:28:44Z | moon view qianlingyu666/rmb_uppercase |
-| C 发布后 | 注册表消费者实跑 | moon add @0.3.0 下载成功；实际编译运行待补（执行风险检查拦截） | 干净消费者项目实跑记录 |
-| C 发布后 | tag/Release | 待所有者电脑 gh 操作（云端令牌无权限） | 发布后补记 |
+| C 发布后 | 注册表消费者实跑 | moon add @0.3.0 后 moon check 通过、moon run 输出审计报告退出码 0（2026-12-30） | 干净消费者项目实跑记录 |
+| C 发布后 | tag/Release | v0.3.0 已建，指向 d1fcf62（匿名 ls-remote 与 GitHub API 核对） | github.com/qianlingyu666/rmb-uppercase/releases/tag/v0.3.0 |
 | C 发布后 | README 安装节措辞 | 已更新为已发布 0.3.0（2026-12-29） | README.md 安装节 |
 
 ## 已知限制（如实记录）
@@ -124,7 +127,8 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
   受理为准。
 - CI 已补 `scripts/test_cli.py` 与
   `scripts/test_check_consistency.py` 步骤（2026-12-29 经所有者
-  电脑推送，远程 main 9bbf7e9）；该提交 CI 是否绿待核。
+  电脑推送）；最新 main d1fcf62 的 CI 已全绿
+  （Actions run 52482148472，ubuntu + windows 均 success）。
 - AMT-04C 用子串启发式判定存在规则 ID 误分类可能（如合法
   必填零「壹万零壹元零伍分」因其他写法问题被判不合规时标
   AMT-04C 而非 AMT-04B）：只影响 rule_id 标签，severity 与
@@ -135,3 +139,63 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
   或换行，其他尾随字符报行级 `CSV_ROW_FORMAT`（CSV-02），
   回归测试覆盖 `"100"x`、`"100" x`、`"10"0` 等形态，
   异常输入不再变成完全通过记录。
+
+## 2026-12-30 自检（模拟评委从零克隆）
+
+从 GitHub 全新克隆公开仓库到临时目录（HEAD d1fcf62，
+共 52 个提交），照 README 逐项实跑，工具链
+moon 0.1.20261218 / moonc v1.0.0-rc3：
+
+| 命令 | 实际结果 | 退出码 |
+| --- | --- | --- |
+| `moon check --deny-warn` | 通过，无警告 | 0 |
+| `moon test` | Total tests: 50, passed: 50, failed: 0 | 0 |
+| `moon build` | 成功（wasm 产物） | 0 |
+| `python3 scripts/check_consistency.py` | 版本五处一致、指纹 golden 独立重算一致、测试 50 组一致、规则 ID 15 个无重复、法规样本 39 条一致且规则全覆盖 | 0 |
+| `python3 scripts/test_cli.py` | CLI 契约测试 27/27 通过 | 0 |
+| `python3 scripts/test_check_consistency.py` | 一致性脚本自测全部通过 | 0 |
+| `moon run cmd/main -- --audit-file examples/tickets.csv --compat` | 汇总共 7 行，通过 3、警告 1、错误 3、info 1，指纹 bbbba6bc… 与 README 一致 | 1（预期） |
+| `bash examples/run-demo.sh` | 三段退出码 1/1/0，汇总与 examples/README.md 预期一致，JSON 指纹与文本一致 | 0 |
+
+演示终端输出存档：[demo-output.txt](demo-output.txt)，
+终端图：[demo-terminal.svg](demo-terminal.svg)。
+
+### 注册表消费者复验（2026-12-30）
+
+全新空项目执行 `moon add qianlingyu666/rmb_uppercase@0.3.0`
+后，按 README 最小消费者示例写 `audit_csv` 调用：
+`moon check` 通过，`moon run cmd/main` 输出审计报告
+（共 1 行，通过 1 行，工具版本 0.3.0）退出码 0。
+`moon view qianlingyu666/rmb_uppercase` 核对：0.3.0、MIT、
+仓库链接一致、发布时间 2026-12-29T08:28:44Z。
+
+### 规则 ID 自动覆盖缺口与人工核对
+
+一致性脚本自动检查 RULES.md 表格首列 15 个规则 ID 无重复；
+DATE-01、DATE-02、CSV-01、CSV-02、CSV-03 五个 ID 在正文
+说明、不在表格首列，自动唯一性覆盖为 15/20（如实披露，
+自动扩检排入 0.4.0，不在验收前冒险改已发布版）。
+2026-12-30 人工逐项核对该 5 个 ID：RULES.md 均有定义与
+诊断映射（DATE-01 防变造前缀/无法解析、DATE-02 日历有效性、
+CSV-01 文件级格式、CSV-02 行级结构、CSV-03 必填为空），
+代码（date.mbt / audit.mbt）与测试（audit_test.mbt /
+legal_cases_test.mbt / quality_test.mbt）均有对应引用。
+
+### 与参照项目 abc2midi 对照（2026-12-30 只读核查）
+
+官方称 Milky2018/abc2midi 约 70 分水平。对照结果如实记录：
+
+- abc2midi 更强：有浏览器 wasm-gc 在线演示（GitHub Pages）、
+  主 CI 三平台（ubuntu/macos/windows）同矩阵、功能面宽
+  （MIDI/WAV/伴奏/装饰音等）。本项目无在线演示页
+  （wasm 演示已排入 2027 年 1 月），macOS 为独立
+  手动/每周 workflow（已手动验证通过一次），不如其直观。
+- 本项目不弱于它：提交 52 个（对方 17 个）；测试 50 组
+  加 CLI 契约 27 项、一致性自动检查与自测、39 条独立
+  法规样本集；CI 步骤含 check/build/format/test/release/
+  一致性/CLI 契约；已发布 mooncakes 0.3.0 并完成注册表
+  消费者实跑；README 含安装、完整演示、差异表、验证边界，
+  文档另有 RULES/DEVLOG/CHANGELOG/验收报告。
+- 结论：验收九项逐项均有证据；明显弱项是在线演示与
+  macOS 在主 CI 的可见度，均已如实披露，不在质量冻结期
+  临时加功能。

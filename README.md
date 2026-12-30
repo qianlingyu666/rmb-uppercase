@@ -159,6 +159,12 @@ Windows 真机验证（9 行汇总退出码 1、全通过退出码 0、中文无
 退出码 1；JSON 报告指纹与文本报告一致；`examples/tickets_ok.csv` 全通过、退出码 0。
 逐行样本说明见 [examples/README.md](examples/README.md)。
 
+演示终端图（2026-12-30 克隆复验实际输出，完整文本存档
+[docs/demo-output.txt](docs/demo-output.txt)，验收逐项证据见
+[docs/ACCEPTANCE.md](docs/ACCEPTANCE.md)）：
+
+![演示终端输出](docs/demo-terminal.svg)
+
 ## 三层判断
 
 审计把三个问题分开回答，而不是只给一个 true/false：

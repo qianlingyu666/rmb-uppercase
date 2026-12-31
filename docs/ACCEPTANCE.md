@@ -7,7 +7,10 @@
 注册表消费者实际编译运行（见下「2026-12-30 自检」）。
 代码版本以 tag v0.3.0（d1fcf62）为准；本报告所在的文档
 证据提交晚于 tag，只更新验收材料、不改代码与已发布包。
-12-31 22:30 后代码冻结，只许文档证据更新，23:59 快照为准。
+12-31 22:00 前完成最后一次文档证据推送并等 CI 全绿；
+22:30 起冻结、不再推送（22:00 是最后推送线，22:30 是
+Qian 确认的冻结线，两者之间只等 CI 与核对，不再改仓库），
+23:59 快照为准。
 
 版本对应关系（2026-12-30 核对）：v0.3.0 tag = 代码基线
 d1fcf62 = mooncakes 0.3.0 发布产物来源；main 在其上仅追加
@@ -82,10 +85,11 @@ D 待裁定 4），35 条手写期望断言全一致、0 不一致；D 层只记
 ### CI 状态
 
 - 主 CI（.github/workflows/stable_check.yml）：ubuntu + windows
-  必过，已全绿（12-26 拆分后）。截至 main 80a1409，最新
-  主 CI run 52694588875（2026-12-30 核对）ubuntu + windows
+  必过，已全绿（12-26 拆分后）。截至 main 644e791，最新
+  主 CI run 52926653734（2026-12-31 核对）ubuntu + windows
   completed success：
-  github.com/qianlingyu666/rmb-uppercase/actions/runs/52694588875
+  github.com/qianlingyu666/rmb-uppercase/actions/runs/52926653734
+  （其前一版 main 80a1409 的 run 52694588875 亦全绿。）
   本锚提交自身的 CI 结果以 Actions 页面最新 run 为准，
   不在本表内追赶自引用。
 - macOS（.github/workflows/macos_check.yml）：手动 + 每周定时，
@@ -200,6 +204,10 @@ acceptance-20261230/（不在公开仓库内），以下 SHA-256
 （共 1 行，通过 1 行，工具版本 0.3.0）退出码 0。
 `moon view qianlingyu666/rmb_uppercase` 核对：0.3.0、MIT、
 仓库链接一致、发布时间 2026-12-29T08:28:44Z。
+本小节与上节同属 2026-12-30 11:01 CST 起的自检批次，
+原始日志为上文哈希表中的 04-consumer.log
+（SHA-256 3193dc70f17ac650f586e06e2d723c48ed5b6bf67a8fc0b4336c9511a8b58bec，
+存所有者侧 acceptance-20261230/，不在公开仓库内）。
 
 ### 规则 ID 自动覆盖缺口与人工核对
 
@@ -222,7 +230,7 @@ legal_cases_test.mbt / quality_test.mbt）均有对应引用。
   （MIDI/WAV/伴奏/装饰音等）。本项目无在线演示页
   （wasm 演示已排入 2027 年 1 月），macOS 为独立
   手动/每周 workflow（已手动验证通过一次），不如其直观。
-- 本项目不弱于它：提交 52 个（对方 17 个）；测试 50 组
+- 本项目不弱于它：提交 52 个（2026-12-30 克隆时点数，对方 17 个）；测试 50 组
   加 CLI 契约 27 项、一致性自动检查与自测、39 条独立
   法规样本集；CI 步骤含 check/build/format/test/release/
   一致性/CLI 契约；已发布 mooncakes 0.3.0 并完成注册表

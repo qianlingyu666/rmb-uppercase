@@ -11,10 +11,13 @@
 
 版本对应关系（2026-12-30 核对）：v0.3.0 tag = 代码基线
 d1fcf62 = mooncakes 0.3.0 发布产物来源；main 在其上仅追加
-验收证据文档，无代码改动。`git diff --stat d1fcf62..df11198`
-输出（2026-12-30 自检提交 df11198 时点）仅 4 个文档文件：
-README.md、docs/ACCEPTANCE.md、docs/demo-output.txt、
-docs/demo-terminal.svg。验收快照（12-31 23:59 的 main）与
+验收证据文档，无代码改动。截至 2026-12-30 规则覆盖口径
+修正提交 80a1409，`git diff --stat d1fcf62..80a1409` 输出
+仅 4 个文档文件：README.md、docs/ACCEPTANCE.md、
+docs/demo-output.txt、docs/demo-terminal.svg。本锚提交本身
+仅改 docs/ACCEPTANCE.md 一个文件，快照 main 与 tag 的差异
+仍只含上述四个文档文件，可用 `git diff --stat v0.3.0..main`
+复核。验收快照（12-31 23:59 的 main）与
 发布代码一致，checkout tag 或 main 运行结果相同。已发布
 tag 不移动；若冻结前需改代码，升 0.3.1 重新发布，不 retag。
 
@@ -79,9 +82,18 @@ D 待裁定 4），35 条手写期望断言全一致、0 不一致；D 层只记
 ### CI 状态
 
 - 主 CI（.github/workflows/stable_check.yml）：ubuntu + windows
-  必过，已全绿（12-26 拆分后）。
+  必过，已全绿（12-26 拆分后）。截至 main 80a1409，最新
+  主 CI run 52694588875（2026-12-30 核对）ubuntu + windows
+  completed success：
+  github.com/qianlingyu666/rmb-uppercase/actions/runs/52694588875
+  本锚提交自身的 CI 结果以 Actions 页面最新 run 为准，
+  不在本表内追赶自引用。
 - macOS（.github/workflows/macos_check.yml）：手动 + 每周定时，
-  已手动验证通过一次；不掩盖未跑状态（未用 continue-on-error）。
+  已手动验证通过；不掩盖未跑状态（未用 continue-on-error）。
+  2026-12-30 在代码版与 tag 一致的 main 80a1409 上 macOS
+  手动 workflow 验证通过，run 52718820262：
+  github.com/qianlingyu666/rmb-uppercase/actions/runs/52718820262
+  （不是 tag 本身跑过，也不是主 CI 三平台矩阵。）
 - `moon build` 与 `scripts/check_consistency.py` 两步已加入
   主 CI（2026-12-28 经所有者电脑推送），本地实跑通过。
 
@@ -140,8 +152,8 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
   受理为准。
 - CI 已补 `scripts/test_cli.py` 与
   `scripts/test_check_consistency.py` 步骤（2026-12-29 经所有者
-  电脑推送）；最新 main d1fcf62 的 CI 已全绿
-  （Actions run 52482148472，ubuntu + windows 均 success）。
+  电脑推送）；截至 main 80a1409 的 CI 已全绿
+  （Actions run 52694588875，ubuntu + windows 均 success）。
 - AMT-04C 用子串启发式判定存在规则 ID 误分类可能（如合法
   必填零「壹万零壹元零伍分」因其他写法问题被判不合规时标
   AMT-04C 而非 AMT-04B）：只影响 rule_id 标签，severity 与
@@ -157,7 +169,14 @@ README 预期一致）、`bash examples/run-demo.sh` 三段退出码
 
 从 GitHub 全新克隆公开仓库到临时目录（HEAD d1fcf62，
 共 52 个提交），照 README 逐项实跑，工具链
-moon 0.1.20261218 / moonc v1.0.0-rc3：
+moon 0.1.20261218 / moonc v1.0.0-rc3。执行时间：
+2026-12-30 11:01 CST 起。原始日志存所有者侧
+acceptance-20261230/（不在公开仓库内），以下 SHA-256
+哈希供对账，证明日志未事后改动，不冒充公开链接锚：
+01-check.log 5b99aa555fe1ff9ac3063be204c0eb41d60f229a0a724cab4e512a08c470b18d；
+02-tests.log 08a6bfdff005c39ab4edc1517c8c1df099c715adc6265ee5b1a86db9b7bbd802；
+03-demo.log 20d48abb16085de0017648890f855b050980d18d934dcd5ff283fdd269e8ecc8；
+04-consumer.log 3193dc70f17ac650f586e06e2d723c48ed5b6bf67a8fc0b4336c9511a8b58bec。
 
 | 命令 | 实际结果 | 退出码 |
 | --- | --- | --- |
